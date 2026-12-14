@@ -36,6 +36,7 @@ The top left of each double page shows the month of its photos, in the language 
 | `src/pdf.js` | writes the PDF |
 | `src/icon.svg`, `src/icon-48.png`, `src/icon-180.png` | the paw icon for tabs and home screens |
 | `preview.jpg` | the picture shown with shared links |
+| `legal.html` | Impressum and privacy text of the public page. Replace it and the links to it if you publish your own copy |
 
 ## Included software
 

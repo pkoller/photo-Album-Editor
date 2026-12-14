@@ -41,6 +41,8 @@ header h1 { font-size: 16px; font-weight: 600; margin: 0 6px 0 0; }
 #trayhead { display: flex; gap: 8px; padding: 10px 12px; align-items: center; }
 #trayhead select { flex: 1; min-width: 0; padding: 5px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
 #addall { margin: 0 12px 8px; }
+.legal { font-size: 12px; color: #5c6369; align-self: flex-start; padding: 6px 12px; }
+dialog .legal { display: inline-block; padding: 12px 0 0; }
 #photos { flex: 1; overflow-y: auto; padding: 0 12px 12px; }
 #photos h2 { font-size: 12px; font-weight: 600; color: var(--soft); margin: 12px 0 5px; }
 .grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 4px; }
@@ -154,6 +156,7 @@ dialog .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14
   <button id="addall" hidden>Add all to the book by date</button>
   <div id="photos"></div>
   <div id="settings" hidden></div>
+  <a class="legal" href="https://pkoller.github.io/photo-Album-Editor/legal.html" target="_blank" rel="noopener">Impressum &amp; Datenschutz</a>
 </section>
 
 <main>
@@ -823,7 +826,7 @@ async function useFolder({ dir, read }) {
 }
 function welcome() {
   const b = el('div'); b.append(el('p', '', 'Choose a folder with your photos. They are sorted by date and laid out on pages, which you can then change, describe and save as a PDF for printing.'), el('p', '', 'Your photos stay on this computer. Nothing is uploaded.'));
-  choice(b, 'Choose photo folder', 'Folders inside it are included.', chooseFolder); choice(b, 'Open a book file', 'Continue a book that was saved as a file.', openFile);
+  choice(b, 'Choose photo folder', 'Folders inside it are included.', chooseFolder); choice(b, 'Open a book file', 'Continue a book that was saved as a file.', openFile); b.append(document.querySelector('#tray .legal').cloneNode(true));  // the window covers the link
   const d = $('dlg'); d.replaceChildren(el('h2', '', 'Make a photo book'), b); if (!d.open) d.showModal();
 }
 $('dlg').addEventListener('close', () => { if (S && !S.photos.length && !pages.length) setTimeout(() => $('dlg').open || welcome()); });
