@@ -32,8 +32,8 @@ Landscape pages of 297 × 210 mm (842 × 595 points) with 1 to 4 photos each. Pi
 | `src/engine.js` | photo folder, storage in the browser |
 | `src/worker.js` | reads photos and cuts them for the PDF |
 | `src/pdf.js` | writes the PDF |
-| `src/icon.svg`, `src/icon-48.png` | the tab icon |
-| `preview.jpg`, `apple-touch-icon.png` | picture for shared links, icon for home screens |
+| `src/icon.svg`, `src/icon-48.png`, `src/icon-180.png` | the paw icon for tabs and home screens |
+| `preview.jpg` | the picture shown with shared links |
 
 ## Included software
 
