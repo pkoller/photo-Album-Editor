@@ -40,7 +40,7 @@ The top left of each double page shows the month of its photos, in the language 
 ## Included software
 
 - [libheif-js](https://github.com/catdad-experiments/libheif-js) 1.23.7 (libheif and libde265), LGPL 3.0, see `lib/libheif-LICENSE.txt`
-- [Roboto Light](https://github.com/googlefonts/roboto), Apache 2.0, see `lib/Roboto-LICENSE.txt`
+- [Roboto Light and Bold](https://github.com/googlefonts/roboto), Apache 2.0, see `lib/Roboto-LICENSE.txt`
 
 ## License
 

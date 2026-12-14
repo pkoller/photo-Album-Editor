@@ -3,7 +3,7 @@
 const engine = (() => {
   const EXT = /\.(jpe?g|png|webp|avif|heic|heif)$/i, BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   const text = id => document.getElementById(id).textContent, link = code => URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
-  const fontBytes = Uint8Array.from(atob(text('font').trim()), c => c.charCodeAt(0));
+  const [fontBytes, boldBytes] = ['font', 'fontbold'].map(id => Uint8Array.from(atob(text(id).trim()), c => c.charCodeAt(0)));
 
   /* ---------- storage in this browser ---------- */
   let db;
@@ -15,7 +15,7 @@ const engine = (() => {
   async function open() {
     const r = indexedDB.open('photobook', 1); r.onupgradeneeded = () => { for (const n of ['kv', 'photos', 'thumb', 'preview', 'designs']) r.result.createObjectStore(n); };
     db = await req(r); db.onversionchange = () => db.close();
-    document.fonts.add(await new FontFace('Caption', fontBytes).load());
+    for (const [name, bytes] of [['Caption', fontBytes], ['CaptionBold', boldBytes]]) document.fonts.add(await new FontFace(name, bytes).load());
   }
   async function clear() { const names = [...db.objectStoreNames], t = db.transaction(names, 'readwrite'); for (const n of names) t.objectStore(n).clear(); await end(t); }
 
@@ -127,5 +127,5 @@ const engine = (() => {
   }
   const start = async () => { await open(); folder = await get('kv', 'folder') || null; return { book: await get('kv', 'book') || { rev: 0, pages: [] }, listed: !!await get('kv', 'list') }; };
 
-  return { start, clear, cleanBook, saveBook, designs, saveDesign, loadDesign, deleteDesign, pick, again, identify, use, photos, image, toFile, fromFile, run, files, small: id => blobs.preview.get(id), fontBytes, text };
+  return { start, clear, cleanBook, saveBook, designs, saveDesign, loadDesign, deleteDesign, pick, again, identify, use, photos, image, toFile, fromFile, run, files, small: id => blobs.preview.get(id), fontBytes, boldBytes, text };
 })();

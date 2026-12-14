@@ -19,10 +19,10 @@ licences = (
     "libheif 1.23 with libde265, compiled for JavaScript as libheif-js 1.23.7 (unchanged), GNU Lesser General Public License 3.\n"
     "Source: https://github.com/catdad-experiments/libheif-js, https://github.com/strukturag/libheif, https://github.com/strukturag/libde265\n"
     "You may replace it: it is the text of the element with the id \"libheif\" in this file.\n\n"
-    "Roboto Light, Copyright Google, Apache License 2.0. Source: https://github.com/googlefonts/roboto\n\n"
+    "Roboto Light and Bold, Copyright Google, Apache License 2.0. Source: https://github.com/googlefonts/roboto\n\n"
     + read("lib/libheif-LICENSE.txt") + "\n\n" + read("lib/Roboto-LICENSE.txt"))
 pack = lambda p: base64.b64encode((HERE / p).read_bytes()).decode()
-fill = {"FONT": pack("lib/Roboto-Light.ttf"), "ICONPNG": pack("src/icon-48.png"), "ICONSVG": pack("src/icon.svg"), "ICONHOME": pack("src/icon-180.png"),
+fill = {"FONT": pack("lib/Roboto-Light.ttf"), "FONTBOLD": pack("lib/Roboto-Bold.ttf"), "ICONPNG": pack("src/icon-48.png"), "ICONSVG": pack("src/icon.svg"), "ICONHOME": pack("src/icon-180.png"),
         "LIBHEIF": read("lib/libheif-bundle.js"), "LICENCES": licences, "WORKER": read("src/worker.js")}
 for name, text in fill.items():
     if re.search(r"</script|<!--", text, re.I):

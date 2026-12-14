@@ -74,7 +74,7 @@ main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .cap:focus { font-size: max(16px, var(--fs)) !important; height: max(32px, var(--h)) !important; margin-top: calc((var(--h) - max(32px, var(--h))) / 2); background: #fff !important; box-shadow: 0 2px 12px #0004; z-index: 3; }
 .cap { box-shadow: 0 0 0 1px #e3e5e1; }
 .cap:hover { background: #f4f5f3; box-shadow: 0 0 0 1px #b9beba; }
-.cap.month { text-align: left; } .cap.month::placeholder { text-align: left; }
+.cap.month { text-align: left; font-family: CaptionBold, sans-serif; } .cap.month::placeholder { text-align: left; }
 .num { position: absolute; bottom: 2px; left: 9px; font-size: 11px; color: #8b908d; }
 
 #tools { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: center; padding: 8px 14px; min-height: 62px; }
@@ -162,6 +162,7 @@ dialog .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14
 <dialog id="dlg"></dialog>
 
 <script type="text/plain" id="font"><!--FONT--></script>
+<script type="text/plain" id="fontbold"><!--FONTBOLD--></script>
 <script type="text/plain" id="libheif"><!--LIBHEIF--></script>
 <script type="text/plain" id="licences"><!--LICENCES--></script>
 <script type="text/plain" id="worker"><!--WORKER--></script>
