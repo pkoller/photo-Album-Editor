@@ -61,6 +61,7 @@ main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .slot.sel::after, .slot.drop::after { content: ""; position: absolute; inset: 0; border: 3px solid var(--accent); }
 .slot.drop::after { background: #1f5f8b40; }
 .slot .nr { position: absolute; left: 4px; top: 4px; background: #fffd; font-size: 12px; font-weight: 600; padding: 0 5px; border-radius: 3px; font-variant-numeric: tabular-nums; }
+.pos, .ph .pos { position: absolute; right: 4px; bottom: 4px; background: #22262ac8; color: #fff; font-size: 11px; line-height: 1.35; padding: 1px 5px; border-radius: 3px; font-variant-numeric: tabular-nums; }
 .slot.before::before, .slot.after::before { content: ""; position: absolute; z-index: 2; top: 0; bottom: 0; width: 7px; background: var(--accent); }
 .slot.before::before { left: 0; } .slot.after::before { right: 0; }
 .ph .nr { right: auto; left: 3px; bottom: auto; top: 3px; font-weight: 600; }
@@ -233,6 +234,9 @@ function scale() {
   return Math.max(.2, Math.min((b.width - 48) / (S.page[0] * 2), (b.height - 30) / S.page[1]));
 }
 
+/* Photos have plain numbers, in order of creation. Places in the book are page + letter: 12b is the second place on page 12. */
+const spot = (i, n) => `${i + 1}${'abcd'[n]}`;
+
 /* ---------- drawing ---------- */
 function drawImage(box, s, W, H) { const f = fit(s, W, H), im = box.querySelector('img'); box.classList.toggle('part', f.w < W - .5 || f.h < H - .5); Object.assign(im.style, { width: f.w + 'px', height: f.h + 'px', left: f.x + 'px', top: f.y + 'px' }); }
 function drawSpread() {
@@ -262,6 +266,7 @@ function drawSpread() {
         const dpi = 72 / fit(s, x1 - x0, y1 - y0).k;
         if (dpi < 150) { const l = el('span', 'low', `${Math.round(dpi)} dpi`); l.title = 'This photo may look blurry in print'; b.append(l); }
       } else b.textContent = s ? 'Photo is missing' : 'Drop a photo here';
+      const at = el('span', 'pos', spot(i, n)); at.title = `Place ${spot(i, n)}`; b.append(at);
       b.addEventListener('pointerdown', e => grabSlot(e, i, n, b, u));
       b.addEventListener('wheel', e => { if (!ok || !(e.ctrlKey || e.metaKey)) return; e.preventDefault(); e.stopPropagation(); zoomBy(i, n, e.deltaY < 0 ? 1.05 : 1 / 1.05); }, { passive: false });
       d.append(b);
@@ -313,9 +318,9 @@ function icon(t) {
 function drawTools() {
   const host = $('tools'), pg = pages[cur]; host.replaceChildren();
   const send = el('form', 'set'), nr = (label, v) => { const e = el('input', 'nrin'); e.type = 'number'; e.min = 1; e.max = S.photos.length; e.required = true; e.value = v; e.setAttribute('aria-label', label); return e; };
-  const chosen = pg && sel !== null && pg.s[sel] && byId[pg.s[sel].id], fa = nr('Photo number', chosen ? chosen.n : ''), fb = nr('Send to number', ''), ok = el('button', '', 'Send');
-  send.append(el('span', 'info', 'Send photo'), fa, el('span', 'info', 'to no.'), fb, ok);
-  send.onsubmit = e => { e.preventDefault(); sendTo(+fa.value, +fb.value); };
+  const chosen = pg && sel !== null && pg.s[sel] && byId[pg.s[sel].id], fa = nr('Photo number', chosen ? chosen.n : ''), fb = el('input', 'nrin'), ok = el('button', '', 'Send');
+  send.append(el('span', 'info', 'Send photo'), fa, el('span', 'info', 'to'), fb, ok); Object.assign(fb, { type: 'text', required: true, placeholder: '12b', maxLength: 8, autocomplete: 'off', title: 'A place in the book, like 12b, or the number of a photo to take its place' }); fb.setAttribute('aria-label', 'Send to place or photo number'); if (pg && sel !== null && !pg.s[sel]) fb.value = spot(cur, sel);
+  send.onsubmit = e => { e.preventDefault(); sendTo(+fa.value, fb.value); };
   const add = (set, text, fn, off) => { const b = el('button', '', text); b.disabled = !!off; b.onclick = fn; set.append(b); };
   if (pg) for (const n of [1, 2, 3, 4]) {
     if ((n < cfg.min || n > cfg.max) && n !== S.templates[pg.t].length) continue;
@@ -361,7 +366,7 @@ function drawStrip() {
   host.scrollLeft = keep;
 }
 const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.querySelectorAll('i[data-bg]').forEach(q => q.style.backgroundImage = q.dataset.bg); seen.unobserve(e.target); } }), { rootMargin: '300px' });
-function usage() { const m = {}; pages.forEach((p, i) => p.s.forEach(s => s && (m[s.id] ??= i + 1))); return m; }
+function usage() { const m = {}; pages.forEach((p, i) => p.s.forEach((s, n) => s && (m[s.id] ??= spot(i, n)))); return m; }
 function drawTray() {
   const host = $('photos'), keep = host.scrollTop, used = usage(), f = $('filter').value; host.replaceChildren();
   const list = S.photos.filter(p => f === 'all' || (f === 'unused' ? !used[p.id] : !p.date));
@@ -370,7 +375,7 @@ function drawTray() {
     const h = p.date ? new Date(p.date).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : 'Without a date';
     if (h !== head) { host.append(el('h2', '', h)); grid = el('div', 'grid'); host.append(grid); head = h; }
     const b = el('button', 'ph' + (used[p.id] ? ' used' : '')), im = el('img'); im.loading = 'lazy'; im.src = img('thumb', p); im.alt = p.file; b.append(im);
-    b.append(el('span', 'nr', p.n)); b.title = `No. ${p.n}\n` + p.file + (p.date ? '\n' + new Date(p.date).toLocaleString('en-GB') : ''); if (used[p.id]) b.append(el('span', '', 'p. ' + used[p.id]));
+    b.append(el('span', 'nr', p.n)); b.title = `No. ${p.n}\n` + p.file + (p.date ? '\n' + new Date(p.date).toLocaleString('en-GB') : ''); if (used[p.id]) { b.append(el('span', 'pos', used[p.id])); b.title += `\nIn the book at ${used[p.id]}`; }
     b.addEventListener('pointerdown', e => grabTray(e, p));
     b.addEventListener('click', e => { if (e.detail === 0) pick(p); });  // keyboard
     grid.append(b);
@@ -400,7 +405,7 @@ function arrange(pg, list) {                          // keeps the layout if it 
   pg.s = S.templates[pg.t].map((_, i) => list[i] ? fresh(list[i]) : null);
 }
 function takeOut(i, n) { const pg = pages[i]; if (filled(pg).length > cfg.min) arrange(pg, pg.s.filter((s, j) => s && j !== n)); else pg.s[n] = null; }
-function spill(to, list, keep) {                      // page `to` gets `list`; what is over the maximum moves to the next page
+function spill(to, list, keep, exact) {               // page `to` gets `list`; what is over the maximum moves to the next page
   const last = () => { let j = list.length - 1; if (list[j] === keep) j--; return list.splice(j, 1)[0]; }, over = [];
   while (list.length > cfg.max) over.unshift(last());
   const next = pages[to + 1], joined = next && [...over, ...filled(next)];
@@ -408,16 +413,16 @@ function spill(to, list, keep) {                      // page `to` gets `list`; 
     arrange(pages[to], list);
     if (joined.length > cfg.max) spill(to + 1, joined, null); else arrange(next, joined);
   } else {                                            // nothing there, or from another time: start a page in between
-    while (over.length < cfg.min && list.length > cfg.min) over.unshift(last());
+    while (over.length < cfg.min && list.length > cfg.min && !(exact && list.at(-1) === keep)) over.unshift(last());
     arrange(pages[to], list); const pg = newPage(); pages.splice(to + 1, 0, pg); arrange(pg, over);
   }
 }
-function moveTo(s, from, fromSlot, to, at) {          // insert photo s on page `to` before space `at`
+function moveTo(s, from, fromSlot, to, at, exact) {   // insert photo s on page `to` before space `at`
   const pg = pages[to], order = pg.s.map((x, j) => ({ x, j })), item = { x: s, j: -1 };
   order.splice(at, 0, item);
   const list = order.filter(o => o.x && !(from === to && o.j === fromSlot)).map(o => o.x), away = from !== null && from !== to, left = pages[from];
   if (away) takeOut(from, fromSlot);
-  if (from !== to && list.length > cfg.max) { spill(to, list, s); note = 'Page was full, so the rest moved on to the next page'; } else arrange(pg, list);
+  if (from !== to && list.length > cfg.max) { spill(to, list, s, exact); note = 'Page was full, so the rest moved on to the next page'; } else arrange(pg, list);
   sel = pg.s.findIndex(x => x?.id === s.id);
   if (away && !filled(left).length && !left.c) pages.splice(pages.indexOf(left), 1);  // its only photo has left
   cur = pages.indexOf(pg);
@@ -512,14 +517,30 @@ function drawSettings(message = '') {
 function toggleSettings(on = $('settings').hidden) { $('settings').hidden = !on; $('conf').setAttribute('aria-expanded', on); if (on) drawSettings(); }
 function trade(a, b, c, d) { const x = pages[a].s[b], y = pages[c].s[d]; pages[c].s[d] = x && fresh(x); pages[a].s[b] = y && fresh(y); cur = c; sel = d; }
 function find(id) { for (let i = 0; i < pages.length; i++) { const n = pages[i].s.findIndex(s => s?.id === id); if (n >= 0) return [i, n]; } return null; }
-function sendTo(a, b) {                               // photo no. a goes to the place of photo no. b
-  const A = S.photos[a - 1], B = S.photos[b - 1];
-  if (!A || !B) return notice('No such photo', `Photo numbers run from 1 to ${S.photos.length}.`);
-  if (A === B) return;
-  const here = cur === undefined || sel === null ? null : pages[cur]?.s[sel], from = here?.id === A.id ? [cur, sel] : find(A.id), to = find(B.id);
-  if (!to) return notice(`Photo ${b} is not in the book`, 'Choose the number of a photo that is on a page.');
+function sendTo(a, where) {                           // photo no. a goes to a place ("12b") or to where another photo is ("42")
+  const A = S.photos[a - 1], text = where.replace(/\s/g, '').toLowerCase(), m = text.match(/^(\d+)([a-z]?)$/);
+  if (!A) return notice('No such photo', `Photo numbers run from 1 to ${S.photos.length}.`);
+  if (!m) return notice('Where should it go?', 'Type a place, like 12b for the second place on page 12, or the number of a photo to take its place.');
+  let to;
+  if (m[2]) {
+    const i = m[1] - 1, n = m[2].charCodeAt(0) - 97, pg = pages[i];
+    if (!pg) return notice(`There is no page ${m[1]}`, `The book has ${pages.length} pages.`);
+    if (n >= pg.s.length) return notice(`There is no place ${text}`, pg.s.length > 1 ? `Page ${m[1]} has the places ${spot(i, 0)} to ${spot(i, pg.s.length - 1)}. Choose another layout for more.` : `Page ${m[1]} has only the place ${spot(i, 0)}. Choose another layout for more.`);
+    to = [i, n];
+  } else {
+    const B = S.photos[m[1] - 1]; if (!B) return notice('No such photo', `Photo numbers run from 1 to ${S.photos.length}. For a place, add its letter, like ${m[1]}a.`);
+    to = find(B.id); if (!to) return notice(`Photo ${m[1]} is not in the book`, `For a place on page ${m[1]}, add its letter, like ${m[1]}a.`);
+  }
+  const here = sel === null ? null : pages[cur]?.s[sel], from = here?.id === A.id ? [cur, sel] : find(A.id), [i, n] = to;
+  if (from && from[0] === i && from[1] === n) { sel = n; return go(i, true); }  // already there: show it
   change(() => {
-    moveTo(from ? pages[from[0]].s[from[1]] : place(A.id), from ? from[0] : null, from?.[1], to[0], to[1] + (from && from[0] === to[0] && from[1] < to[1] ? 1 : 0));
+    const s = from ? pages[from[0]].s[from[1]] : place(A.id), pg = pages[i], same = from?.[0] === i;
+    if (same) pg.s[from[1]] = null;
+    const gap = pg.s.map((x, j) => x ? -1 : j).filter(j => j >= 0).sort((a, b) => Math.abs(a - n) - Math.abs(b - n))[0];
+    if (gap === undefined) return moveTo(s, from ? from[0] : null, from?.[1], i, n, true);  // the page is full: it grows, or the rest moves on
+    const way = Math.sign(n - gap); for (let j = gap; j !== n; j += way) pg.s[j] = fresh(pg.s[j + way]);  // the others move up into the gap
+    pg.s[n] = fresh(s); if (from && !same) { const left = pages[from[0]]; takeOut(...from); if (!filled(left).length && !left.c) pages.splice(from[0], 1); }
+    cur = pages.indexOf(pg); sel = n;
   });
   render(); go(cur, true);
 }
@@ -690,7 +711,7 @@ $('export').onclick = async () => {
   } catch (e) { notice('The PDF was not made', e.message); }
 };
 function give(blob, name) { const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e5); }
-$('help').onclick = () => { const u = el('ul'); ['Drag a photo from the left onto a page, or click it, to add it. The photos already there stay. If the page is full, the last ones move on to the next page.', 'Scroll over the pages to turn them. This also works while you are dragging a photo.', 'Drag inside a photo to move the crop. Hold Ctrl and scroll over it to zoom, or use the Zoom slider. Zoom out, or press "Show whole photo", to see all of it: the space on the page stays the same and the rest of it stays white.', 'To reorder, drag a photo onto another: the middle swaps the two, the left or right edge inserts it there. Drop it on a page in the bottom strip to move it further away.', 'Every photo has a number, in order of when it was taken. Photos without a date come last. Type two numbers next to "Send photo" to move one to the place of the other.', 'Settings holds what applies to every page: picture size and position, photos per page, and how many days apart photos may be on one page. Pages grow and shrink within those limits as you move things.', 'Drag pages in the bottom strip to reorder them. Drag a photo back to the left to take it out.', 'Click the line under the photos to write your text. "Text size: all pages" changes every page; the page field next to it changes only that page. Empty it to follow the rest again.', 'The month at the top left of a double page comes from the dates of the photos. Click it to write something else, or empty it to leave it out there. Settings turns it off for the whole book.', 'The small shapes under the page are the layouts you can choose from.', '"Save design" keeps the whole book under a name, "Load design" brings it back, and "Reset" goes back to your saved design or starts from scratch.', 'Arrow keys turn pages, Delete removes the selected photo, Ctrl+Z undoes.', 'Everything is saved in this browser as you work. Some browsers clear this when you have not visited for a while, so keep a copy with "Book" → "Save as file". The file also moves the book to another computer.', 'Your photos stay on this computer. They are never uploaded and never changed.'].forEach(t => u.append(el('li', '', t))); const b = el('div'), l = el('button', '', 'Licences of the included software'); l.onclick = () => notice('Licences', el('div', 'licence', engine.text('licences'))); b.append(u, l); notice('How it works', b); };
+$('help').onclick = () => { const u = el('ul'); ['Drag a photo from the left onto a page, or click it, to add it. The photos already there stay. If the page is full, the last ones move on to the next page.', 'Scroll over the pages to turn them. This also works while you are dragging a photo.', 'Drag inside a photo to move the crop. Hold Ctrl and scroll over it to zoom, or use the Zoom slider. Zoom out, or press "Show whole photo", to see all of it: the space on the page stays the same and the rest of it stays white.', 'To reorder, drag a photo onto another: the middle swaps the two, the left or right edge inserts it there. Drop it on a page in the bottom strip to move it further away.', 'Every photo has a number, in order of when it was taken. Photos without a date come last. The dark labels are the places in the book: 12b is the second place on page 12.', 'To send a photo far away, type its number and a place next to "Send photo", like 42 to 12b. This also fills empty places. If you type a photo number instead of a place, it goes where that photo is.', 'Settings holds what applies to every page: picture size and position, photos per page, and how many days apart photos may be on one page. Pages grow and shrink within those limits as you move things.', 'Drag pages in the bottom strip to reorder them. Drag a photo back to the left to take it out.', 'Click the line under the photos to write your text. "Text size: all pages" changes every page; the page field next to it changes only that page. Empty it to follow the rest again.', 'The month at the top left of a double page comes from the dates of the photos. Click it to write something else, or empty it to leave it out there. Settings turns it off for the whole book.', 'The small shapes under the page are the layouts you can choose from.', '"Save design" keeps the whole book under a name, "Load design" brings it back, and "Reset" goes back to your saved design or starts from scratch.', 'Arrow keys turn pages, Delete removes the selected photo, Ctrl+Z undoes.', 'Everything is saved in this browser as you work. Some browsers clear this when you have not visited for a while, so keep a copy with "Book" → "Save as file". The file also moves the book to another computer.', 'Your photos stay on this computer. They are never uploaded and never changed.'].forEach(t => u.append(el('li', '', t))); const b = el('div'), l = el('button', '', 'Licences of the included software'); l.onclick = () => notice('Licences', el('div', 'licence', engine.text('licences'))); b.append(u, l); notice('How it works', b); };
 $('conf').onclick = () => toggleSettings();
 $('undo').onclick = () => step(past, future); $('redo').onclick = () => step(future, past);
 $('filter').onchange = () => { $('photos').scrollTop = 0; drawTray(); };
