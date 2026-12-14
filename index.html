@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wjiyNGJtwVgMnSbsPEnrHigqUjYDCwfDmGtMVHnY1gg=' blob: 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-10uSxrB1yCHpz96AWNMdydxz8TAFnTJ3DtZMKFtXGvU=' blob: 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Photo book</title>
@@ -75,7 +75,8 @@ main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .cap:focus { font-size: max(16px, var(--fs)) !important; height: max(32px, var(--h)) !important; margin-top: calc((var(--h) - max(32px, var(--h))) / 2); background: #fff !important; box-shadow: 0 2px 12px #0004; z-index: 3; }
 .cap { box-shadow: 0 0 0 1px #e3e5e1; }
 .cap:hover { background: #f4f5f3; box-shadow: 0 0 0 1px #b9beba; }
-.num { position: absolute; top: 6px; left: 9px; font-size: 11px; color: #8b908d; }
+.cap.month { text-align: left; } .cap.month::placeholder { text-align: left; }
+.num { position: absolute; bottom: 2px; left: 9px; font-size: 11px; color: #8b908d; }
 
 #tools { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: center; padding: 8px 14px; min-height: 62px; }
 .set { display: flex; gap: 5px; align-items: center; }
@@ -1343,7 +1344,7 @@ onmessage = async ({ data }) => { try { postMessage({ ok: await jobs[data.job](d
 </script>
 <script>
 /* ---------- page and layouts, in points for a left-hand page; settings in mm ---------- */
-const LAYOUT = {"page": [842.0, 595.0], "shift": 15.27, "caption": {"cx": 413.37, "baseline": 546.35, "size": 9.5, "min": 6, "max": 24}, "defaults": {"w": 156.5, "h": 156.5, "top": 26.7, "side": 67.6, "min": 2, "max": 4, "gap": 2}, "limits": {"w": [40, 297], "h": [40, 188], "top": [0, 148], "side": [0, 257], "min": [1, 4], "max": [1, 4], "gap": [0.25, 365]}, "room": {"w": 297, "h": 188}, "frame": {"cx": 413.37, "cy": 297.5, "size": 443.6}, "templates": {"1-wide": [[191.57, 197.54, 635.17, 397.46]], "1-photo": [[191.57, 149.64, 635.17, 445.36]], "1-upright": [[303.34, 132.45, 523.41, 462.55]], "2-side": [[191.57, 132.45, 411.64, 462.55], [415.1, 132.45, 635.17, 462.55]], "2-stack": [[248.32, 75.7, 578.42, 295.77], [248.32, 299.23, 578.42, 519.3]], "2-wide-narrow": [[191.57, 195.93, 496.27, 399.07], [499.74, 195.93, 635.17, 399.07]], "3-row": [[191.57, 188.33, 337.14, 406.68], [340.59, 188.33, 486.15, 406.68], [489.61, 188.33, 635.17, 406.68]], "3-tall-left": [[191.57, 75.86, 411.79, 519.15], [415.25, 75.86, 635.17, 295.77], [415.25, 299.23, 635.17, 519.15]], "3-wide-bottom": [[191.73, 75.7, 411.64, 295.62], [415.1, 75.7, 635.0, 295.62], [191.73, 299.07, 635.0, 519.29]], "3-wide-top": [[192.72, 75.7, 634.02, 369.9], [192.72, 373.36, 411.64, 519.3], [415.1, 373.36, 634.02, 519.3]], "3-big-right": [[191.57, 76.86, 337.52, 295.78], [191.57, 299.23, 337.52, 518.14], [340.97, 76.86, 635.17, 518.14]], "4-grid": [[191.57, 75.7, 411.64, 295.77], [415.1, 75.7, 635.17, 295.77], [191.57, 299.23, 411.64, 519.3], [415.1, 299.23, 635.17, 519.3]], "4-zigzag": [[191.57, 92.63, 327.0, 295.77], [330.46, 92.63, 635.17, 295.77], [191.57, 299.23, 496.27, 502.37], [499.74, 299.23, 635.17, 502.37]]}};
+const LAYOUT = {"page": [842.0, 595.0], "shift": 15.27, "caption": {"cx": 413.37, "baseline": 546.35, "size": 9.5, "min": 6, "max": 24}, "defaults": {"w": 156.5, "h": 156.5, "top": 26.7, "side": 67.6, "min": 2, "max": 4, "gap": 2, "month": 1}, "limits": {"w": [40, 297], "h": [40, 188], "top": [0, 148], "side": [0, 257], "min": [1, 4], "max": [1, 4], "gap": [0.25, 365], "month": [0, 1]}, "room": {"w": 297, "h": 188}, "frame": {"cx": 413.37, "cy": 297.5, "size": 443.6}, "templates": {"1-wide": [[191.57, 197.54, 635.17, 397.46]], "1-photo": [[191.57, 149.64, 635.17, 445.36]], "1-upright": [[303.34, 132.45, 523.41, 462.55]], "2-side": [[191.57, 132.45, 411.64, 462.55], [415.1, 132.45, 635.17, 462.55]], "2-stack": [[248.32, 75.7, 578.42, 295.77], [248.32, 299.23, 578.42, 519.3]], "2-wide-narrow": [[191.57, 195.93, 496.27, 399.07], [499.74, 195.93, 635.17, 399.07]], "3-row": [[191.57, 188.33, 337.14, 406.68], [340.59, 188.33, 486.15, 406.68], [489.61, 188.33, 635.17, 406.68]], "3-tall-left": [[191.57, 75.86, 411.79, 519.15], [415.25, 75.86, 635.17, 295.77], [415.25, 299.23, 635.17, 519.15]], "3-wide-bottom": [[191.73, 75.7, 411.64, 295.62], [415.1, 75.7, 635.0, 295.62], [191.73, 299.07, 635.0, 519.29]], "3-wide-top": [[192.72, 75.7, 634.02, 369.9], [192.72, 373.36, 411.64, 519.3], [415.1, 373.36, 634.02, 519.3]], "3-big-right": [[191.57, 76.86, 337.52, 295.78], [191.57, 299.23, 337.52, 518.14], [340.97, 76.86, 635.17, 518.14]], "4-grid": [[191.57, 75.7, 411.64, 295.77], [415.1, 75.7, 635.17, 295.77], [191.57, 299.23, 411.64, 519.3], [415.1, 299.23, 635.17, 519.3]], "4-zigzag": [[191.57, 92.63, 327.0, 295.77], [330.46, 92.63, 635.17, 295.77], [191.57, 299.23, 496.27, 502.37], [499.74, 299.23, 635.17, 502.37]]}};
 /* Everything the page needs besides the editor itself: the photo folder, storage in this browser, and the PDF.
    Nothing here talks to a server; the page's security policy forbids it as well. */
 const engine = (() => {
@@ -1370,10 +1371,10 @@ const engine = (() => {
   const { defaults: D, limits: L, room: R, caption: C, templates: T } = LAYOUT;
   function cleanBook(b) {
     const set = {}; for (const k in D) set[k] = num(b.set?.[k] ?? D[k], ...L[k]);
-    if (set.min > set.max || set.min % 1 || set.max % 1 || set.top + set.h > R.h + .06 || set.side + set.w > R.w + .06) throw Error('the settings in the book do not fit together');
+    if (set.min > set.max || set.min % 1 || set.max % 1 || set.month % 1 || set.top + set.h > R.h + .06 || set.side + set.w > R.w + .06) throw Error('the settings in the book do not fit together');
     return { size: num(b.size || C.size, C.min, C.max), set, design: String(b.design || '').slice(0, 80), pages: b.pages.map(p => {
       if (!Object.hasOwn(T, p.t) || p.s.length !== T[p.t].length) throw Error('the book uses an unknown layout');
-      return { k: String(p.k), t: p.t, c: String(p.c || '').slice(0, 400), fs: p.fs == null ? null : num(p.fs, C.min, C.max),
+      return { k: String(p.k), t: p.t, c: String(p.c || '').slice(0, 400), fs: p.fs == null ? null : num(p.fs, C.min, C.max), m: p.m == null ? null : String(p.m).slice(0, 80),
         s: p.s.map(s => s && { id: String(s.id), fx: num(s.fx, 0, 1), fy: num(s.fy, 0, 1), z: num(s.z, .01, 4), r: num(s.r, 0, 3) | 0 }) };
     }) };
   }
@@ -1486,7 +1487,7 @@ const pdf = {
       const delta = v.getUint16(sub + 16 + 2 * c + i), at = sub + 16 + 3 * c + i, off = v.getUint16(at), g = off ? v.getUint16(at + off + 2 * (u - first)) : u; return g && g + delta & 65535; } return 0; };
     return { bytes: b, glyph, width: g => v.getUint16(t.hmtx + 4 * Math.min(g, n - 1)) * k, up: v.getInt16(t.hhea + 4) * k, down: v.getInt16(t.hhea + 6) * k, box: [36, 38, 40, 42].map(o => Math.round(v.getInt16(t.head + o) * k)) };
   },
-  async build(pages, title, font, [W, H]) {           // pages: [{ pics: [{ jpeg, w, h, box }], text: { glyphs, x, y, size } }]
+  async build(pages, title, font, [W, H]) {           // pages: [{ pics: [{ jpeg, w, h, box }], texts: [{ glyphs, x, y, size }] }]
     const parts = [], at = [], enc = new TextEncoder(); let pos = 0, count = 2;
     const add = x => { if (typeof x === 'string') x = enc.encode(x); parts.push(x); pos += x.size ?? x.length; };
     const object = (id, dict, data) => { at[id] = pos; add(`${id} 0 obj\n`); if (data) { add(`${dict.slice(0, -2)}/Length ${data.size ?? data.length}>>\nstream\n`); add(data); add('\nendstream'); } else add(dict); add('\nendobj\n'); };
@@ -1496,7 +1497,7 @@ const pdf = {
     for (const p of pages) {
       const names = []; let s = '';
       for (const { jpeg, w, h, box: [x0, y0, x1, y1] } of p.pics) { const i = id(); object(i, `<</Type/XObject/Subtype/Image/Width ${w}/Height ${h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode>>`, jpeg); names.push(`/I${i} ${i} 0 R`); s += `q ${f(x1 - x0)} 0 0 ${f(y1 - y0)} ${f(x0)} ${f(H - y1)} cm /I${i} Do Q\n`; }
-      if (p.text) { p.text.glyphs.forEach(([g, u]) => used.set(g, u)); s += `BT /F ${f(p.text.size)} Tf ${f(p.text.x)} ${f(H - p.text.y)} Td <${p.text.glyphs.map(([g]) => hex(g)).join('')}> Tj ET\n`; }
+      for (const t of p.texts) { t.glyphs.forEach(([g, u]) => used.set(g, u)); s += `BT /F ${f(t.size)} Tf ${f(t.x)} ${f(H - t.y)} Td <${t.glyphs.map(([g]) => hex(g)).join('')}> Tj ET\n`; }
       const c = id(), q = id(); object(c, '<<>>', enc.encode(s)); object(q, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${W} ${H}]/Contents ${c} 0 R/Resources<</Font<</F ${F} 0 R>>/XObject<<${names.join(' ')}>>>>>>`); kids.push(`${q} 0 R`);
     }
     const D = id(), Q = id(), B = id(), U = id(), info = id(), name = '/TKIXFB+Roboto-Light', all = [...used].sort((a, b) => a[0] - b[0]);
@@ -1514,7 +1515,7 @@ const pdf = {
   },
 };
 async function makePdf(progress) {                    // the same sums as in the desktop version's export
-  const font = pdf.font(engine.fontBytes), C = S.caption, notes = [], out = pages.map(() => ({ pics: [] })); let done = 0;
+  const font = pdf.font(engine.fontBytes), C = S.caption, notes = [], out = pages.map(() => ({ pics: [], texts: [] })); let done = 0;
   const note = (i, t) => notes.push([i, `Page ${i + 1}: ${t}`]);
   await Promise.all(pages.map(async (pg, i) => {
     const boxes = frame(pg.t, i);
@@ -1525,11 +1526,15 @@ async function makePdf(progress) {                    // the same sums as in the
       catch { note(i, `${p.file} could not be opened, so its small copy is used`); const b = engine.small(p.id); r = await engine.run({ ...job, file: new File([b], 'small.jpg') }); }
       if (r.dpi < 150) note(i, `${p.file} prints at only ${Math.round(r.dpi)} dpi`); const [a, b] = r.free, x = box[0] + a * s.fx, y = box[1] + b * s.fy; return { ...r, box: [x, y, box[2] - a + a * s.fx, box[3] - b + b * s.fy] };
     }))).filter(Boolean);
-    const all = [...pg.c.trim()].map(c => [c.codePointAt(0) < 65536 ? font.glyph(c.codePointAt(0)) : 0, c.codePointAt(0), c]), lost = [...new Set(all.filter(x => !x[0]).map(x => x[2]))], good = all.filter(x => x[0]);
-    if (lost.length) note(i, `the font has no ${lost.join(' ')}`);
-    if (good.length) { const fs = pg.fs || size, w = good.reduce((a, [g]) => a + font.width(g), 0) * fs / 1000; if (w > textWidth(i)) note(i, 'the text is too long for one line'); out[i].text = { glyphs: good, size: fs, x: C.cx + shift(i) - w / 2, y: C.baseline }; }
+    write(i, pg.c, pg.fs || size, C.baseline, w => C.cx + shift(i) - w / 2, textWidth(i));
+    if (hasMonth(i)) write(i, monthOf(i), size, monthAt().y, () => monthAt().x, S.page[0] - 2 * monthAt().x);
     progress(++done, pages.length);
   }));
+  function write(i, text, fs, y, x, most) {
+    const all = [...text.trim()].map(c => [c.codePointAt(0) < 65536 ? font.glyph(c.codePointAt(0)) : 0, c.codePointAt(0), c]), lost = [...new Set(all.filter(x => !x[0]).map(x => x[2]))], good = all.filter(x => x[0]);
+    if (lost.length) note(i, `the font has no ${lost.join(' ')}`);
+    if (good.length) { const w = good.reduce((a, [g]) => a + font.width(g), 0) * fs / 1000; if (w > most) note(i, 'the text is too long for one line'); out[i].texts.push({ glyphs: good, size: fs, x: x(w), y }); }
+  }
   return { blob: await pdf.build(out, title(), font, S.page), notes: notes.sort((a, b) => a[0] - b[0]).map(n => n[1]) };
 }
 // Photo book editor. Everything runs in this page; photos never leave the computer.
@@ -1548,7 +1553,7 @@ let redrawTimer; const redraw = () => { clearTimeout(redrawTimer); redrawTimer =
 let lastTag = null;
 function change(fn, tag = null) {          // same tag in a row = one undo step
   if (!tag || tag !== lastTag) { past.push(snap()); if (past.length > 200) past.shift(); }
-  lastTag = tag; future = []; note = ''; fn(); touch();
+  lastTag = tag; future = []; note = ''; fn(); touch(); $('undo').disabled = false; $('redo').disabled = true;
 }
 function touch() { dirty = true; status('Saving…'); clearTimeout(saveTimer); saveTimer = setTimeout(save, 500); }
 let note = '';
@@ -1579,6 +1584,15 @@ function frame(t, i) {                               // photo spaces on page i, 
   return S.templates[t].map(([a, b, c, d]) => [X + (a - cx) * k, Y + (b - cy) * k, X + (c - cx) * k, Y + (d - cy) * k]);
 }
 const textWidth = i => { const x = S.caption.cx + shift(i); return 2 * Math.min(x, S.page[0] - x) - 40; };  // same limit as the PDF export
+/* the month at the top left of a double page: from the photos' dates, unless the person typed something (m on the left page) */
+const hasMonth = i => cfg.month && i % 2 === 1;       // left-hand pages; page 1 stands alone on the right
+const monthAt = () => ({ x: 12 * PT, y: Math.max(4.5 * PT + size * .72, Math.min(12, cfg.top - 2) * PT) });  // 12 mm from the edges, higher if the pictures need the room
+const monthName = new Intl.DateTimeFormat(undefined, { month: 'long' });
+function photoMonths(i) {
+  const d = [i, i + 1].flatMap(j => pages[j] ? filled(pages[j]) : []).map(s => byId[s.id]?.date).filter(Boolean).sort(); if (!d.length) return '';
+  const [a, b] = [d[0], d.at(-1)]; return [...new Set([a.slice(0, 7), b.slice(0, 7)])].map(m => monthName.format(new Date(m + '-15T12:00'))).join(' \u2013 ');
+}
+const monthOf = i => pages[i].m ?? photoMonths(i);
 const dims = s => { const p = byId[s.id]; return s.r % 2 ? [p.h, p.w] : [p.w, p.h]; };
 const least = (s, W, H) => { const [w, h] = dims(s), a = W / w, b = H / h; return Math.min(a, b) / Math.max(a, b); };  // the zoom that shows the whole photo; 1 fills the space
 function fit(s, W, H) { const [w, h] = dims(s), k = Math.max(W / w, H / h) * Math.max(s.z, least(s, W, H)); return { k, w: w * k, h: h * k, x: (W - w * k) * s.fx, y: (H - h * k) * s.fy }; }
@@ -1599,6 +1613,13 @@ function drawSpread() {
     d.addEventListener('pointerdown', e => { if (e.target === d) { cur = i; sel = null; render(); } });
     d.dataset.page = i; d.append(el('span', 'num', i + 1));
     const days = gapOf(filled(pg)); if (days > cfg.gap) d.append(el('span', 'far', `Photos are ${days < 2 ? Math.round(days * 24) + ' hours' : Math.round(days) + ' days'} apart`));
+    if (hasMonth(i)) {
+      const c = el('input', 'cap month'), { x, y } = monthAt(), h = Math.max(size * 1.5, 19 / u), auto = photoMonths(i); c.value = monthOf(i); c.placeholder = 'Month'; c.maxLength = 80; c.setAttribute('aria-label', `Month, pages ${i + 1} and ${i + 2}`);
+      Object.assign(c.style, { left: x * u + 'px', width: Math.max(80 * PT * u, 90) + 'px', height: h * u + 'px', top: (y - size * .36 - h / 2) * u + 'px', fontSize: size * u + 'px' }); c.style.setProperty('--fs', size * u + 'px'); c.style.setProperty('--h', h * u + 'px');
+      c.addEventListener('focus', () => { if (cur !== i || sel !== null) { cur = i; sel = null; marks(); drawTools(); } });
+      c.addEventListener('input', () => change(() => pg.m = c.value === auto ? null : c.value, 'm' + pg.k)); c.addEventListener('blur', () => lastTag = null); c.addEventListener('change', drawTools);
+      c.addEventListener('keydown', e => { if (e.key === 'Enter') c.blur(); }); d.append(c);
+    }
     frame(pg.t, i).forEach(([x0, y0, x1, y1], n) => {
       const s = pg.s[n], ok = s && byId[s.id], W = (x1 - x0) * u, H = (y1 - y0) * u;
       const b = el('div', 'slot' + (ok ? '' : ' none') + (i === cur && n === sel ? ' sel' : ''));
@@ -1642,6 +1663,8 @@ function sizeTools() {                                // one size for the book, 
     g.append(el('span', 'info', `page ${cur + 1}`), field(`Text size for page ${cur + 1} only`, pg.fs, String(size), n => change(() => pg.fs = n, 'fs' + pg.k)));
     if (pg.fs) { const b = el('button', '', 'Use size of all pages'); b.onclick = () => { change(() => pg.fs = null); drawSpread(); drawTools(); $('undo').disabled = false; $('redo').disabled = true; }; g.append(b); }
   }
+  const left = pages[spreadOf(cur)[0]];
+  if (left && hasMonth(spreadOf(cur)[0]) && left.m != null) { const b = el('button', '', 'Use month of the photos'); b.onclick = () => { change(() => left.m = null); render(); }; g.append(b); }
   return g;
 }
 function marks() {                                    // move the selection without rebuilding
@@ -1786,7 +1809,7 @@ function tidy(fill) {
 function plan(run) {                                  // cheapest way to cut the photos, in their order, into pages
   const seq = [], starts = {}; for (const pg of run) { starts[seq.length] = pg; seq.push(...filled(pg)); }
   const n = seq.length, best = Array.from({ length: n + 1 }, () => new Map()); best[0].set('', { cost: 0 });
-  const touched = pg => pg.c || pg.fs || pg.s.some(s => s && (s.z !== 1 || s.r || s.fx !== .5 || s.fy !== .5));
+  const touched = pg => pg.c || pg.fs || pg.m != null || pg.s.some(s => s && (s.z !== 1 || s.r || s.fx !== .5 || s.fy !== .5));
   for (let i = 0; i < n; i++) for (let k = 1; k <= cfg.max && i + k <= n; k++) {
     const list = seq.slice(i, i + k), gap = gapOf(list); if (gap > cfg.gap) continue;
     let base = .15 + Math.min(1.5, .35 * gap) + 10 * Math.max(0, cfg.min - k), texts = 0;
@@ -1806,7 +1829,7 @@ function plan(run) {                                  // cheapest way to cut the
     if (b.old) res.unshift(b.old);
     else {
       const from = []; for (let j = b.i; j < i; j++) if (starts[j]) from.push(starts[j]);
-      res.unshift({ k: uid(), t, s: seq.slice(b.i, i).map(fresh), c: from.map(p => p.c).filter(Boolean).join(' · '), fs: from.find(p => p.fs)?.fs ?? null });
+      res.unshift({ k: uid(), t, s: seq.slice(b.i, i).map(fresh), c: from.map(p => p.c).filter(Boolean).join(' · '), fs: from.find(p => p.fs)?.fs ?? null, m: from.find(p => p.m != null)?.m ?? null });
     }
     i = b.i; t = b.prev;
   }
@@ -1844,6 +1867,8 @@ function drawSettings(message = '') {
   field(a, 'top', 'From the top', 'mm', .5, true); field(a, 'side', 'From the outer side', 'mm', .5, true);
   a.append(el('p', '', 'These place the frame. Layouts that don\'t fill it sit in its middle. Keep at least 5 mm to the page edges, because print shops trim them.'), el('p', '', 'The outer side is the edge away from the spine, so left and right pages mirror each other. The text stays centred under the frame.'));
   const r = el('div', 'row'), b = el('button', '', 'Use standard size and position'); b.onclick = () => { change(() => { for (const k of ['w', 'h', 'top', 'side']) cfg[k] = S.defaults[k]; }); render(); drawSettings(); }; r.append(b); a.append(r);
+  const t = group('Month'), tl = el('label'), tb = el('input'); tb.type = 'checkbox'; tb.checked = !!cfg.month; tl.append(el('span', '', 'Show on each double page'), tb); t.append(tl);
+  tb.onchange = () => { change(() => cfg.month = +tb.checked); render(); }; t.append(el('p', '', 'At the top left, taken from the dates of the photos. Click it on the page to write something else.'));
   const c = group('Photos per page'); field(c, 'min', 'At least', '', 1); field(c, 'max', 'At most', '', 1);
   const d = group('Time between photos'); field(d, 'gap', 'New page after', 'days', .25);
   d.append(el('p', '', 'Photos taken further apart than this never share a page when pages are arranged. If too few photos are close in time, their page stays below the minimum.'));
@@ -2034,7 +2059,7 @@ $('export').onclick = async () => {
   } catch (e) { notice('The PDF was not made', e.message); }
 };
 function give(blob, name) { const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e5); }
-$('help').onclick = () => { const u = el('ul'); ['Drag a photo from the left onto a page, or click it, to add it. The photos already there stay. If the page is full, the last ones move on to the next page.', 'Scroll over the pages to turn them. This also works while you are dragging a photo.', 'Drag inside a photo to move the crop. Hold Ctrl and scroll over it to zoom, or use the Zoom slider. Zoom out, or press "Show whole photo", to see all of it: the space on the page stays the same and the rest of it stays white.', 'To reorder, drag a photo onto another: the middle swaps the two, the left or right edge inserts it there. Drop it on a page in the bottom strip to move it further away.', 'Every photo has a number, in order of when it was taken. Photos without a date come last. Type two numbers next to "Send photo" to move one to the place of the other.', 'Settings holds what applies to every page: picture size and position, photos per page, and how many days apart photos may be on one page. Pages grow and shrink within those limits as you move things.', 'Drag pages in the bottom strip to reorder them. Drag a photo back to the left to take it out.', 'Click the line under the photos to write your text. "Text size: all pages" changes every page; the page field next to it changes only that page. Empty it to follow the rest again.', 'The small shapes under the page are the layouts you can choose from.', '"Save design" keeps the whole book under a name, "Load design" brings it back, and "Reset" goes back to your saved design or starts from scratch.', 'Arrow keys turn pages, Delete removes the selected photo, Ctrl+Z undoes.', 'Everything is saved in this browser as you work. Some browsers clear this when you have not visited for a while, so keep a copy with "Book" → "Save as file". The file also moves the book to another computer.', 'Your photos stay on this computer. They are never uploaded and never changed.'].forEach(t => u.append(el('li', '', t))); const b = el('div'), l = el('button', '', 'Licences of the included software'); l.onclick = () => notice('Licences', el('div', 'licence', engine.text('licences'))); b.append(u, l); notice('How it works', b); };
+$('help').onclick = () => { const u = el('ul'); ['Drag a photo from the left onto a page, or click it, to add it. The photos already there stay. If the page is full, the last ones move on to the next page.', 'Scroll over the pages to turn them. This also works while you are dragging a photo.', 'Drag inside a photo to move the crop. Hold Ctrl and scroll over it to zoom, or use the Zoom slider. Zoom out, or press "Show whole photo", to see all of it: the space on the page stays the same and the rest of it stays white.', 'To reorder, drag a photo onto another: the middle swaps the two, the left or right edge inserts it there. Drop it on a page in the bottom strip to move it further away.', 'Every photo has a number, in order of when it was taken. Photos without a date come last. Type two numbers next to "Send photo" to move one to the place of the other.', 'Settings holds what applies to every page: picture size and position, photos per page, and how many days apart photos may be on one page. Pages grow and shrink within those limits as you move things.', 'Drag pages in the bottom strip to reorder them. Drag a photo back to the left to take it out.', 'Click the line under the photos to write your text. "Text size: all pages" changes every page; the page field next to it changes only that page. Empty it to follow the rest again.', 'The month at the top left of a double page comes from the dates of the photos. Click it to write something else, or empty it to leave it out there. Settings turns it off for the whole book.', 'The small shapes under the page are the layouts you can choose from.', '"Save design" keeps the whole book under a name, "Load design" brings it back, and "Reset" goes back to your saved design or starts from scratch.', 'Arrow keys turn pages, Delete removes the selected photo, Ctrl+Z undoes.', 'Everything is saved in this browser as you work. Some browsers clear this when you have not visited for a while, so keep a copy with "Book" → "Save as file". The file also moves the book to another computer.', 'Your photos stay on this computer. They are never uploaded and never changed.'].forEach(t => u.append(el('li', '', t))); const b = el('div'), l = el('button', '', 'Licences of the included software'); l.onclick = () => notice('Licences', el('div', 'licence', engine.text('licences'))); b.append(u, l); notice('How it works', b); };
 $('conf').onclick = () => toggleSettings();
 $('undo').onclick = () => step(past, future); $('redo').onclick = () => step(future, past);
 $('filter').onchange = () => { $('photos').scrollTop = 0; drawTray(); };
@@ -2058,7 +2083,7 @@ document.querySelector('main').addEventListener('wheel', e => {
   if (Math.abs(rolled) >= 50) { turn(rolled); rolled = 0; turnedAt = now; }
 }, { passive: false });
 $('strip').addEventListener('wheel', e => { if (!e.deltaX) { $('strip').scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
-new ResizeObserver(() => { if (pages && !drag && document.activeElement?.className !== 'cap') drawSpread(); }).observe($('spread'));
+new ResizeObserver(() => { if (pages && !drag && !document.activeElement?.classList.contains('cap')) drawSpread(); }).observe($('spread'));
 
 /* ---------- the photo folder and the book ---------- */
 const choice = (box, name, text, fn) => { const b = el('button', 'choice', name); b.append(el('small', '', text)); b.onclick = async () => { try { await fn(); } catch (e) { broke(e); } }; box.append(b); };

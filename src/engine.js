@@ -24,10 +24,10 @@ const engine = (() => {
   const { defaults: D, limits: L, room: R, caption: C, templates: T } = LAYOUT;
   function cleanBook(b) {
     const set = {}; for (const k in D) set[k] = num(b.set?.[k] ?? D[k], ...L[k]);
-    if (set.min > set.max || set.min % 1 || set.max % 1 || set.top + set.h > R.h + .06 || set.side + set.w > R.w + .06) throw Error('the settings in the book do not fit together');
+    if (set.min > set.max || set.min % 1 || set.max % 1 || set.month % 1 || set.top + set.h > R.h + .06 || set.side + set.w > R.w + .06) throw Error('the settings in the book do not fit together');
     return { size: num(b.size || C.size, C.min, C.max), set, design: String(b.design || '').slice(0, 80), pages: b.pages.map(p => {
       if (!Object.hasOwn(T, p.t) || p.s.length !== T[p.t].length) throw Error('the book uses an unknown layout');
-      return { k: String(p.k), t: p.t, c: String(p.c || '').slice(0, 400), fs: p.fs == null ? null : num(p.fs, C.min, C.max),
+      return { k: String(p.k), t: p.t, c: String(p.c || '').slice(0, 400), fs: p.fs == null ? null : num(p.fs, C.min, C.max), m: p.m == null ? null : String(p.m).slice(0, 80),
         s: p.s.map(s => s && { id: String(s.id), fx: num(s.fx, 0, 1), fy: num(s.fy, 0, 1), z: num(s.z, .01, 4), r: num(s.r, 0, 3) | 0 }) };
     }) };
   }

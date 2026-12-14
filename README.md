@@ -19,6 +19,8 @@ Your book is stored in the browser. Browsers may clear that, so now and then use
 
 Landscape pages of 297 × 210 mm (842 × 595 points) with 1 to 4 photos each. Pictures are saved at up to 300 dpi in sRGB.
 
+The top left of each double page shows the month of its photos, in the language of the browser. It can be changed on the page or turned off in Settings.
+
 ## Change it
 
 `index.html` is built from `src/` and `lib/`. It needs only Python, no packages:

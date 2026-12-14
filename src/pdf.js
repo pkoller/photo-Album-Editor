@@ -9,7 +9,7 @@ const pdf = {
       const delta = v.getUint16(sub + 16 + 2 * c + i), at = sub + 16 + 3 * c + i, off = v.getUint16(at), g = off ? v.getUint16(at + off + 2 * (u - first)) : u; return g && g + delta & 65535; } return 0; };
     return { bytes: b, glyph, width: g => v.getUint16(t.hmtx + 4 * Math.min(g, n - 1)) * k, up: v.getInt16(t.hhea + 4) * k, down: v.getInt16(t.hhea + 6) * k, box: [36, 38, 40, 42].map(o => Math.round(v.getInt16(t.head + o) * k)) };
   },
-  async build(pages, title, font, [W, H]) {           // pages: [{ pics: [{ jpeg, w, h, box }], text: { glyphs, x, y, size } }]
+  async build(pages, title, font, [W, H]) {           // pages: [{ pics: [{ jpeg, w, h, box }], texts: [{ glyphs, x, y, size }] }]
     const parts = [], at = [], enc = new TextEncoder(); let pos = 0, count = 2;
     const add = x => { if (typeof x === 'string') x = enc.encode(x); parts.push(x); pos += x.size ?? x.length; };
     const object = (id, dict, data) => { at[id] = pos; add(`${id} 0 obj\n`); if (data) { add(`${dict.slice(0, -2)}/Length ${data.size ?? data.length}>>\nstream\n`); add(data); add('\nendstream'); } else add(dict); add('\nendobj\n'); };
@@ -19,7 +19,7 @@ const pdf = {
     for (const p of pages) {
       const names = []; let s = '';
       for (const { jpeg, w, h, box: [x0, y0, x1, y1] } of p.pics) { const i = id(); object(i, `<</Type/XObject/Subtype/Image/Width ${w}/Height ${h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode>>`, jpeg); names.push(`/I${i} ${i} 0 R`); s += `q ${f(x1 - x0)} 0 0 ${f(y1 - y0)} ${f(x0)} ${f(H - y1)} cm /I${i} Do Q\n`; }
-      if (p.text) { p.text.glyphs.forEach(([g, u]) => used.set(g, u)); s += `BT /F ${f(p.text.size)} Tf ${f(p.text.x)} ${f(H - p.text.y)} Td <${p.text.glyphs.map(([g]) => hex(g)).join('')}> Tj ET\n`; }
+      for (const t of p.texts) { t.glyphs.forEach(([g, u]) => used.set(g, u)); s += `BT /F ${f(t.size)} Tf ${f(t.x)} ${f(H - t.y)} Td <${t.glyphs.map(([g]) => hex(g)).join('')}> Tj ET\n`; }
       const c = id(), q = id(); object(c, '<<>>', enc.encode(s)); object(q, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${W} ${H}]/Contents ${c} 0 R/Resources<</Font<</F ${F} 0 R>>/XObject<<${names.join(' ')}>>>>>>`); kids.push(`${q} 0 R`);
     }
     const D = id(), Q = id(), B = id(), U = id(), info = id(), name = '/TKIXFB+Roboto-Light', all = [...used].sort((a, b) => a[0] - b[0]);
@@ -37,7 +37,7 @@ const pdf = {
   },
 };
 async function makePdf(progress) {                    // the same sums as in the desktop version's export
-  const font = pdf.font(engine.fontBytes), C = S.caption, notes = [], out = pages.map(() => ({ pics: [] })); let done = 0;
+  const font = pdf.font(engine.fontBytes), C = S.caption, notes = [], out = pages.map(() => ({ pics: [], texts: [] })); let done = 0;
   const note = (i, t) => notes.push([i, `Page ${i + 1}: ${t}`]);
   await Promise.all(pages.map(async (pg, i) => {
     const boxes = frame(pg.t, i);
@@ -48,10 +48,14 @@ async function makePdf(progress) {                    // the same sums as in the
       catch { note(i, `${p.file} could not be opened, so its small copy is used`); const b = engine.small(p.id); r = await engine.run({ ...job, file: new File([b], 'small.jpg') }); }
       if (r.dpi < 150) note(i, `${p.file} prints at only ${Math.round(r.dpi)} dpi`); const [a, b] = r.free, x = box[0] + a * s.fx, y = box[1] + b * s.fy; return { ...r, box: [x, y, box[2] - a + a * s.fx, box[3] - b + b * s.fy] };
     }))).filter(Boolean);
-    const all = [...pg.c.trim()].map(c => [c.codePointAt(0) < 65536 ? font.glyph(c.codePointAt(0)) : 0, c.codePointAt(0), c]), lost = [...new Set(all.filter(x => !x[0]).map(x => x[2]))], good = all.filter(x => x[0]);
-    if (lost.length) note(i, `the font has no ${lost.join(' ')}`);
-    if (good.length) { const fs = pg.fs || size, w = good.reduce((a, [g]) => a + font.width(g), 0) * fs / 1000; if (w > textWidth(i)) note(i, 'the text is too long for one line'); out[i].text = { glyphs: good, size: fs, x: C.cx + shift(i) - w / 2, y: C.baseline }; }
+    write(i, pg.c, pg.fs || size, C.baseline, w => C.cx + shift(i) - w / 2, textWidth(i));
+    if (hasMonth(i)) write(i, monthOf(i), size, monthAt().y, () => monthAt().x, S.page[0] - 2 * monthAt().x);
     progress(++done, pages.length);
   }));
+  function write(i, text, fs, y, x, most) {
+    const all = [...text.trim()].map(c => [c.codePointAt(0) < 65536 ? font.glyph(c.codePointAt(0)) : 0, c.codePointAt(0), c]), lost = [...new Set(all.filter(x => !x[0]).map(x => x[2]))], good = all.filter(x => x[0]);
+    if (lost.length) note(i, `the font has no ${lost.join(' ')}`);
+    if (good.length) { const w = good.reduce((a, [g]) => a + font.width(g), 0) * fs / 1000; if (w > most) note(i, 'the text is too long for one line'); out[i].texts.push({ glyphs: good, size: fs, x: x(w), y }); }
+  }
   return { blob: await pdf.build(out, title(), font, S.page), notes: notes.sort((a, b) => a[0] - b[0]).map(n => n[1]) };
 }
