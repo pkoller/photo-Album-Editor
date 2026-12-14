@@ -76,10 +76,10 @@ const jobs = {
   async cut({ file, s, w, h }) {                 // the part of the photo that fills a space of w × h points, at 300 dpi at most
     let im = await decode(file, new Uint8Array(await file.arrayBuffer()));
     if (s.r) { const odd = s.r % 2, [c, g] = canvas(odd ? im.height : im.width, odd ? im.width : im.height); g.translate(c.width / 2, c.height / 2); g.rotate(s.r * Math.PI / 2); g.drawImage(im, -im.width / 2, -im.height / 2); im.close?.(); im = c; }
-    const k = Math.max(w / im.width, h / im.height) * s.z, cw = Math.min(im.width, w / k), ch = Math.min(im.height, h / k), dpi = 72 / k, px = Math.min(1, 300 / dpi);
+    const k = Math.max(Math.max(w / im.width, h / im.height) * s.z, Math.min(w / im.width, h / im.height)), cw = Math.min(im.width, w / k), ch = Math.min(im.height, h / k), dpi = 72 / k, px = Math.min(1, 300 / dpi);
     const [c, g] = canvas(Math.max(1, Math.round(cw * px)), Math.max(1, Math.round(ch * px)));
     g.drawImage(im, (im.width - cw) * s.fx, (im.height - ch) * s.fy, cw, ch, 0, 0, c.width, c.height); im.close?.();
-    return { jpeg: await jpeg(c, .95), w: c.width, h: c.height, dpi };
+    return { jpeg: await jpeg(c, .95), w: c.width, h: c.height, dpi, free: [w - cw * k, h - ch * k].map(x => x > .01 ? x : 0) };  // free: what the photo leaves empty when zoomed out
   },
 };
 onmessage = async ({ data }) => { try { postMessage({ ok: await jobs[data.job](data) }); } catch (e) { postMessage({ error: String(e?.message || e) }); } };

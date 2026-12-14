@@ -56,6 +56,7 @@ main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .page.on { outline: 2px solid var(--accent); outline-offset: 0; z-index: 1; }
 .slot { position: absolute; overflow: hidden; background: #ecedeb; touch-action: none; cursor: grab; }
 .slot img { position: absolute; max-width: none; pointer-events: none; user-select: none; }
+.slot.part { background: #fff; } .slot.part:hover:not(.sel) { outline: 1px dashed #b9beba; outline-offset: -1px; }
 .slot.none { cursor: default; display: grid; place-items: center; color: var(--soft); font-size: 12px; text-align: center; }
 .slot.sel::after, .slot.drop::after { content: ""; position: absolute; inset: 0; border: 3px solid var(--accent); }
 .slot.drop::after { background: #1f5f8b40; }
@@ -88,7 +89,7 @@ main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .mini { touch-action: none; position: relative; width: 102px; height: 72px; background: #fff; flex: none; padding: 0; border: 1px solid var(--line); border-radius: 0; overflow: hidden; }
 .mini.ghost { visibility: hidden; }
 .mini.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); z-index: 1; }
-.mini i { position: absolute; background: #d9dad7 center/cover; }
+.mini i { position: absolute; background: #d9dad7 center/cover no-repeat; }
 .mini b { position: absolute; left: 3px; top: 1px; font-size: 10px; font-weight: 400; color: var(--soft); }
 .mini.todo::after { content: ""; position: absolute; right: 4px; top: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
 
@@ -213,7 +214,8 @@ function frame(t, i) {                               // photo spaces on page i, 
 }
 const textWidth = i => { const x = S.caption.cx + shift(i); return 2 * Math.min(x, S.page[0] - x) - 40; };  // same limit as the PDF export
 const dims = s => { const p = byId[s.id]; return s.r % 2 ? [p.h, p.w] : [p.w, p.h]; };
-function fit(s, W, H) { const [w, h] = dims(s), k = Math.max(W / w, H / h) * s.z; return { k, w: w * k, h: h * k, x: (W - w * k) * s.fx, y: (H - h * k) * s.fy }; }
+const least = (s, W, H) => { const [w, h] = dims(s), a = W / w, b = H / h; return Math.min(a, b) / Math.max(a, b); };  // the zoom that shows the whole photo; 1 fills the space
+function fit(s, W, H) { const [w, h] = dims(s), k = Math.max(W / w, H / h) * Math.max(s.z, least(s, W, H)); return { k, w: w * k, h: h * k, x: (W - w * k) * s.fx, y: (H - h * k) * s.fy }; }
 const spreadOf = i => i % 2 ? [i, i + 1] : [i - 1, i];  // 0-based: [-,0] [1,2] [3,4]
 function scale() {
   const b = $('spread').getBoundingClientRect();
@@ -221,7 +223,7 @@ function scale() {
 }
 
 /* ---------- drawing ---------- */
-function drawImage(box, s, W, H) { const f = fit(s, W, H), im = box.querySelector('img'); Object.assign(im.style, { width: f.w + 'px', height: f.h + 'px', left: f.x + 'px', top: f.y + 'px' }); }
+function drawImage(box, s, W, H) { const f = fit(s, W, H), im = box.querySelector('img'); box.classList.toggle('part', f.w < W - .5 || f.h < H - .5); Object.assign(im.style, { width: f.w + 'px', height: f.h + 'px', left: f.x + 'px', top: f.y + 'px' }); }
 function drawSpread() {
   const u = scale(), host = $('spread'); host.replaceChildren();
   for (const i of spreadOf(cur)) {
@@ -306,9 +308,10 @@ function drawTools() {
   }
   const s = pg && sel !== null && pg.s[sel];
   if (s && byId[s.id]) {
-    const g = el('div', 'set'), z = el('input'); z.id = 'zoom'; z.type = 'range'; z.min = 1; z.max = 4; z.step = .01; z.value = s.z; z.setAttribute('aria-label', 'Zoom');
-    z.oninput = () => { change(() => s.z = +z.value, 'z' + pg.k + sel); redrawSlot(cur, sel); }; z.onchange = () => { lastTag = null; drawSpread(); drawStrip(); };
+    const g = el('div', 'set'), z = el('input'); z.id = 'zoom'; low = leastOn(cur, sel); z.type = 'range'; z.min = low; z.max = 4; z.step = .005; z.value = s.z; z.setAttribute('aria-label', 'Zoom');
+    z.oninput = () => { const v = +z.value; change(() => zoomTo(cur, sel, Math.abs(v - 1) < .025 ? 1 : v), 'z' + pg.k + sel); redrawSlot(cur, sel); }; z.onchange = () => { lastTag = null; drawSpread(); drawTools(); drawStrip(); };
     g.append(el('span', 'info', 'Zoom'), z);
+    if (low < .99) add(g, s.z < 1 ? 'Fill the space' : 'Show whole photo', () => { change(() => Object.assign(s, { z: s.z < 1 ? 1 : low, fx: .5, fy: .5 })); render(); });
     add(g, 'Rotate', () => { change(() => { s.r = (s.r + 1) % 4; s.fx = s.fy = .5; }); render(); });
     add(g, 'Remove photo', removePhoto); host.append(g);
   } else {
@@ -329,7 +332,7 @@ function drawStrip() {
       const m = el('button', 'mini' + (i === cur ? ' on' : '') + (pg.s.some(s => !s || !byId[s.id]) ? ' todo' : '')); m.dataset.page = i; m.title = pg.c || `Page ${i + 1}`; m.setAttribute('aria-label', `Page ${i + 1}`);
       frame(pg.t, i).forEach(([x0, y0, x1, y1], n) => {
         const q = el('i'), s = pg.s[n]; Object.assign(q.style, { left: x0 * k + 'px', top: y0 * k + 'px', width: (x1 - x0) * k + 'px', height: (y1 - y0) * k + 'px' });
-        if (s && byId[s.id]) { q.dataset.bg = `url(${img('thumb', s)})`; q.style.backgroundPosition = `${s.fx * 100}% ${s.fy * 100}%`; } m.append(q);
+        if (s && byId[s.id]) { q.dataset.bg = `url(${img('thumb', s)})`; const f = fit(s, x1 - x0, y1 - y0); Object.assign(q.style, { backgroundColor: '#fff', backgroundPosition: `${s.fx * 100}% ${s.fy * 100}%`, backgroundSize: `${f.w / (x1 - x0) * 100}% ${f.h / (y1 - y0) * 100}%` }); } m.append(q);
       });
       m.append(el('b', '', i + 1)); m.addEventListener('pointerdown', e => grabPage(e, i)); m.addEventListener('click', e => { if (e.detail === 0) go(i); }); sp.append(m); seen.observe(m);
     }
@@ -503,7 +506,12 @@ function sendTo(a, b) {                               // photo no. a goes to the
 const slotBox = (i, n) => document.querySelector(`.slot[data-page="${i}"][data-slot="${n}"]`);
 function redrawSlot(i, n) { const b = slotBox(i, n); if (b) drawImage(b, pages[i].s[n], b.clientWidth, b.clientHeight); $('undo').disabled = false; $('redo').disabled = true; }
 let wheelTimer;
-function zoomBy(i, n, f) { const s = pages[i].s[n]; change(() => s.z = Math.min(4, Math.max(1, s.z * f)), 'z' + pages[i].k + n); redrawSlot(i, n); if ($('zoom') && i === cur && n === sel) $('zoom').value = s.z; clearTimeout(wheelTimer); wheelTimer = setTimeout(() => { if (!drag) drawSpread(); }, 500); }
+const leastOn = (i, n) => { const b = frame(pages[i].t, i)[n]; return least(pages[i].s[n], b[2] - b[0], b[3] - b[1]); };
+function zoomTo(i, n, z) {                            // a side that stops filling the space starts out centred
+  const s = pages[i].s[n], b = frame(pages[i].t, i)[n], W = b[2] - b[0], H = b[3] - b[1], was = fit(s, W, H); s.z = Math.min(4, Math.max(least(s, W, H), z)); const now = fit(s, W, H);
+  if (now.w < W - .01 && was.w >= W - .01) s.fx = .5; if (now.h < H - .01 && was.h >= H - .01) s.fy = .5;
+}
+function zoomBy(i, n, f) { const s = pages[i].s[n], z = Math.max(s.z, leastOn(i, n)), to = z * f; change(() => zoomTo(i, n, (z - 1) * (to - 1) < 0 ? 1 : to), 'z' + pages[i].k + n); redrawSlot(i, n); if ($('zoom') && i === cur && n === sel) $('zoom').value = s.z; clearTimeout(wheelTimer); wheelTimer = setTimeout(() => { if (!drag) { drawSpread(); drawTools(); drawStrip(); } }, 500); }
 function setLayout(t) {
   const pg = pages[cur]; if (pg.t === t) return;
   change(() => { const have = pg.s.filter(Boolean); pg.t = t; pg.s = S.templates[t].map((_, n) => have[n] ? { ...have[n], fx: .5, fy: .5, z: 1 } : null); });
@@ -660,7 +668,7 @@ $('export').onclick = async () => {
   } catch (e) { notice('The PDF was not made', e.message); }
 };
 function give(blob, name) { const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e5); }
-$('help').onclick = () => { const u = el('ul'); ['Drag a photo from the left onto a page, or click it, to add it. The photos already there stay. If the page is full, the last ones move on to the next page.', 'Scroll over the pages to turn them. This also works while you are dragging a photo.', 'Drag inside a photo to move the crop. Hold Ctrl and scroll over it to zoom, or use the Zoom slider.', 'To reorder, drag a photo onto another: the middle swaps the two, the left or right edge inserts it there. Drop it on a page in the bottom strip to move it further away.', 'Every photo has a number, in order of when it was taken. Photos without a date come last. Type two numbers next to "Send photo" to move one to the place of the other.', 'Settings holds what applies to every page: picture size and position, photos per page, and how many days apart photos may be on one page. Pages grow and shrink within those limits as you move things.', 'Drag pages in the bottom strip to reorder them. Drag a photo back to the left to take it out.', 'Click the line under the photos to write your text. "Text size: all pages" changes every page; the page field next to it changes only that page. Empty it to follow the rest again.', 'The small shapes under the page are the layouts you can choose from.', '"Save design" keeps the whole book under a name, "Load design" brings it back, and "Reset" goes back to your saved design or starts from scratch.', 'Arrow keys turn pages, Delete removes the selected photo, Ctrl+Z undoes.', 'Everything is saved in this browser as you work. Some browsers clear this when you have not visited for a while, so keep a copy with "Book" → "Save as file". The file also moves the book to another computer.', 'Your photos stay on this computer. They are never uploaded and never changed.'].forEach(t => u.append(el('li', '', t))); const b = el('div'), l = el('button', '', 'Licences of the included software'); l.onclick = () => notice('Licences', el('div', 'licence', engine.text('licences'))); b.append(u, l); notice('How it works', b); };
+$('help').onclick = () => { const u = el('ul'); ['Drag a photo from the left onto a page, or click it, to add it. The photos already there stay. If the page is full, the last ones move on to the next page.', 'Scroll over the pages to turn them. This also works while you are dragging a photo.', 'Drag inside a photo to move the crop. Hold Ctrl and scroll over it to zoom, or use the Zoom slider. Zoom out, or press "Show whole photo", to see all of it: the space on the page stays the same and the rest of it stays white.', 'To reorder, drag a photo onto another: the middle swaps the two, the left or right edge inserts it there. Drop it on a page in the bottom strip to move it further away.', 'Every photo has a number, in order of when it was taken. Photos without a date come last. Type two numbers next to "Send photo" to move one to the place of the other.', 'Settings holds what applies to every page: picture size and position, photos per page, and how many days apart photos may be on one page. Pages grow and shrink within those limits as you move things.', 'Drag pages in the bottom strip to reorder them. Drag a photo back to the left to take it out.', 'Click the line under the photos to write your text. "Text size: all pages" changes every page; the page field next to it changes only that page. Empty it to follow the rest again.', 'The small shapes under the page are the layouts you can choose from.', '"Save design" keeps the whole book under a name, "Load design" brings it back, and "Reset" goes back to your saved design or starts from scratch.', 'Arrow keys turn pages, Delete removes the selected photo, Ctrl+Z undoes.', 'Everything is saved in this browser as you work. Some browsers clear this when you have not visited for a while, so keep a copy with "Book" → "Save as file". The file also moves the book to another computer.', 'Your photos stay on this computer. They are never uploaded and never changed.'].forEach(t => u.append(el('li', '', t))); const b = el('div'), l = el('button', '', 'Licences of the included software'); l.onclick = () => notice('Licences', el('div', 'licence', engine.text('licences'))); b.append(u, l); notice('How it works', b); };
 $('conf').onclick = () => toggleSettings();
 $('undo').onclick = () => step(past, future); $('redo').onclick = () => step(future, past);
 $('filter').onchange = () => { $('photos').scrollTop = 0; drawTray(); };

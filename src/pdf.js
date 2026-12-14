@@ -46,7 +46,7 @@ async function makePdf(progress) {                    // the same sums as in the
       const box = boxes[n], job = { job: 'cut', s: { ...s }, w: box[2] - box[0], h: box[3] - box[1] }; let r;
       try { if (!engine.files.get(p.id)) throw 0; r = await engine.run({ ...job, file: engine.files.get(p.id) }); }
       catch { note(i, `${p.file} could not be opened, so its small copy is used`); const b = engine.small(p.id); r = await engine.run({ ...job, file: new File([b], 'small.jpg') }); }
-      if (r.dpi < 150) note(i, `${p.file} prints at only ${Math.round(r.dpi)} dpi`); return { ...r, box };
+      if (r.dpi < 150) note(i, `${p.file} prints at only ${Math.round(r.dpi)} dpi`); const [a, b] = r.free, x = box[0] + a * s.fx, y = box[1] + b * s.fy; return { ...r, box: [x, y, box[2] - a + a * s.fx, box[3] - b + b * s.fy] };
     }))).filter(Boolean);
     const all = [...pg.c.trim()].map(c => [c.codePointAt(0) < 65536 ? font.glyph(c.codePointAt(0)) : 0, c.codePointAt(0), c]), lost = [...new Set(all.filter(x => !x[0]).map(x => x[2]))], good = all.filter(x => x[0]);
     if (lost.length) note(i, `the font has no ${lost.join(' ')}`);

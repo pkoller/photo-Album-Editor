@@ -28,7 +28,7 @@ const engine = (() => {
     return { size: num(b.size || C.size, C.min, C.max), set, design: String(b.design || '').slice(0, 80), pages: b.pages.map(p => {
       if (!Object.hasOwn(T, p.t) || p.s.length !== T[p.t].length) throw Error('the book uses an unknown layout');
       return { k: String(p.k), t: p.t, c: String(p.c || '').slice(0, 400), fs: p.fs == null ? null : num(p.fs, C.min, C.max),
-        s: p.s.map(s => s && { id: String(s.id), fx: num(s.fx, 0, 1), fy: num(s.fy, 0, 1), z: num(s.z, 1, 4), r: num(s.r, 0, 3) | 0 }) };
+        s: p.s.map(s => s && { id: String(s.id), fx: num(s.fx, 0, 1), fy: num(s.fy, 0, 1), z: num(s.z, .01, 4), r: num(s.r, 0, 3) | 0 }) };
     }) };
   }
   async function saveBook(data) {                     // throws Error('conflict') if another window has saved since
