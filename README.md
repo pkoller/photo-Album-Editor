@@ -37,3 +37,7 @@ Landscape pages of 297 × 210 mm (842 × 595 points) with 1 to 4 photos each. Pi
 
 - [libheif-js](https://github.com/catdad-experiments/libheif-js) 1.23.7 (libheif and libde265), LGPL 3.0, see `lib/libheif-LICENSE.txt`
 - [Roboto Light](https://github.com/googlefonts/roboto), Apache 2.0, see `lib/Roboto-LICENSE.txt`
+
+## License
+
+The editor's own code is under the [MIT License](LICENSE). The included software above keeps its own licenses.
