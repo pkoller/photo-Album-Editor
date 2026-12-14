@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!--POLICY-->
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Photo book</title>
+<style>
+:root { --bg:#e6e7e5; --panel:#f6f6f4; --line:#cfd1cd; --ink:#22262a; --soft:#646a6e; --accent:#1f5f8b; --warn:#a4460f; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: grid; grid-template: auto minmax(0,1fr) auto / 290px minmax(0,1fr); background: var(--bg); color: var(--ink);
+  font: 14px/1.4 "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+button, select, input { font: inherit; color: inherit; }
+button { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 5px 11px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--soft); }
+button:disabled { opacity: .4; cursor: default; }
+button.main { background: var(--accent); border-color: var(--accent); color: #fff; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+header { grid-column: 1/-1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 14px; background: var(--panel); border-bottom: 1px solid var(--line); }
+header h1 { font-size: 16px; font-weight: 600; margin: 0 6px 0 0; }
+.info { color: var(--soft); font-variant-numeric: tabular-nums; }
+.grow { flex: 1; }
+
+#tray { position: relative; display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--line); }
+#trayhead { display: flex; gap: 8px; padding: 10px 12px; align-items: center; }
+#trayhead select { flex: 1; min-width: 0; padding: 5px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+#photos { flex: 1; overflow-y: auto; padding: 0 12px 12px; }
+#photos h2 { font-size: 12px; font-weight: 600; color: var(--soft); margin: 12px 0 5px; }
+.grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 4px; }
+.ph { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 2px; overflow: hidden; background: #d9dad7; touch-action: none; cursor: grab; }
+.ph img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.ph.used img { opacity: .38; }
+.ph span { position: absolute; right: 3px; bottom: 3px; background: #fffd; border-radius: 3px; padding: 0 4px; font-size: 11px; }
+.empty { color: var(--soft); padding: 16px 0; }
+
+main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+#spread { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.page { position: relative; background: #fff; box-shadow: 0 1px 5px #0003; flex: none; }
+.page.blank { background: none; box-shadow: none; }
+.page.on { outline: 2px solid var(--accent); outline-offset: 0; z-index: 1; }
+.slot { position: absolute; overflow: hidden; background: #ecedeb; touch-action: none; cursor: grab; }
+.slot img { position: absolute; max-width: none; pointer-events: none; user-select: none; }
+.slot.none { cursor: default; display: grid; place-items: center; color: var(--soft); font-size: 12px; text-align: center; }
+.slot.sel::after, .slot.drop::after { content: ""; position: absolute; inset: 0; border: 3px solid var(--accent); }
+.slot.drop::after { background: #1f5f8b40; }
+.slot .nr { position: absolute; left: 4px; top: 4px; background: #fffd; font-size: 12px; font-weight: 600; padding: 0 5px; border-radius: 3px; font-variant-numeric: tabular-nums; }
+.slot.before::before, .slot.after::before { content: ""; position: absolute; z-index: 2; top: 0; bottom: 0; width: 7px; background: var(--accent); }
+.slot.before::before { left: 0; } .slot.after::before { right: 0; }
+.ph .nr { right: auto; left: 3px; bottom: auto; top: 3px; font-weight: 600; }
+.mini.into { box-shadow: 0 0 0 3px var(--accent); z-index: 2; }
+.mini.here { box-shadow: -5px 0 0 var(--accent); z-index: 2; }
+.nrin { width: 58px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.slot .low { position: absolute; right: 4px; top: 4px; background: #fff; color: var(--warn); font-size: 11px; padding: 1px 5px; border-radius: 3px; }
+.cap { position: absolute; border: 0; background: none; text-align: center; font-family: Caption, sans-serif; color: #000; padding: 0; border-radius: 2px; }
+.cap::placeholder { color: #7b817e; font: 12px "Segoe UI", sans-serif; }
+.cap.long { box-shadow: 0 0 0 2px var(--warn); }
+.cap:focus { font-size: max(16px, var(--fs)) !important; height: max(32px, var(--h)) !important; margin-top: calc((var(--h) - max(32px, var(--h))) / 2); background: #fff !important; box-shadow: 0 2px 12px #0004; z-index: 3; }
+.cap { box-shadow: 0 0 0 1px #e3e5e1; }
+.cap:hover { background: #f4f5f3; box-shadow: 0 0 0 1px #b9beba; }
+.num { position: absolute; top: 6px; left: 9px; font-size: 11px; color: #8b908d; }
+
+#tools { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: center; padding: 8px 14px; min-height: 62px; }
+.set { display: flex; gap: 5px; align-items: center; }
+.lay { padding: 4px; line-height: 0; }
+.lay svg { width: 38px; height: 32px; fill: #9ca3a5; }
+.lay[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.lay[aria-pressed=true] svg { fill: var(--accent); }
+#zoom { width: 110px; accent-color: var(--accent); }
+
+#strip { grid-column: 1/-1; display: flex; gap: 12px; overflow-x: auto; padding: 10px 14px; background: var(--panel); border-top: 1px solid var(--line); }
+.sp { display: flex; flex: none; }
+.mini { touch-action: none; position: relative; width: 102px; height: 72px; background: #fff; flex: none; padding: 0; border: 1px solid var(--line); border-radius: 0; overflow: hidden; }
+.mini.ghost { visibility: hidden; }
+.mini.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); z-index: 1; }
+.mini i { position: absolute; background: #d9dad7 center/cover; }
+.mini b { position: absolute; left: 3px; top: 1px; font-size: 10px; font-weight: 400; color: var(--soft); }
+.mini.todo::after { content: ""; position: absolute; right: 4px; top: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
+
+#settings { position: absolute; inset: 0; z-index: 4; background: var(--panel); padding: 12px 14px; overflow-y: auto; }
+#settings[hidden] { display: none; }
+#settings h2 { font-size: 16px; margin: 0 0 2px; }
+#settings fieldset { border: 0; border-top: 1px solid var(--line); margin: 14px 0 0; padding: 10px 0 0; }
+#settings legend { font-weight: 600; padding: 0 8px 0 0; }
+#settings label { display: flex; align-items: center; gap: 6px; margin: 7px 0; }
+#settings label span:first-child { flex: 1; }
+#settings label span:last-child { width: 34px; color: var(--soft); }
+#settings p { color: var(--soft); font-size: 12.5px; margin: 6px 0; }
+#settings .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.far { position: absolute; top: 5px; right: 8px; font-size: 12px; color: var(--warn); }
+.page.into { outline: 3px solid var(--accent); z-index: 1; }
+#ghost { position: fixed; width: 92px; height: 92px; object-fit: cover; pointer-events: none; z-index: 9; opacity: .88; box-shadow: 0 4px 14px #0005; transform: translate(-50%,-50%); display: none; }
+dialog { border: 0; border-radius: 10px; padding: 20px 22px; width: min(480px,90vw); box-shadow: 0 10px 40px #0005; color: var(--ink); }
+dialog h2 { margin: 0 0 8px; font-size: 17px; }
+dialog ul { max-height: 240px; overflow: auto; padding-left: 18px; }
+dialog progress { width: 100%; accent-color: var(--accent); }
+dialog input[type=text] { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; margin-top: 4px; }
+dialog h3 { font-size: 13px; color: var(--soft); margin: 14px 0 2px; }
+.designs { max-height: 46vh; overflow-y: auto; }
+.design { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.design div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.design small { display: block; color: var(--soft); }
+.choice { display: block; width: 100%; text-align: left; padding: 10px 12px; margin-top: 8px; }
+.licence { white-space: pre-wrap; font-size: 11px; max-height: 60vh; overflow: auto; }
+.choice small { display: block; color: var(--soft); }
+dialog .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Photo book</h1>
+  <span class="info" id="count"></span>
+  <span class="grow"></span>
+  <span class="info" id="saved" role="status"></span>
+  <button id="undo" title="Ctrl+Z">Undo</button>
+  <button id="redo" title="Ctrl+Y">Redo</button>
+  <button id="book">Book</button>
+  <button id="saveas">Save design</button>
+  <button id="open">Load design</button>
+  <button id="reset">Reset</button>
+  <button id="conf" aria-expanded="false" aria-controls="settings">Settings</button>
+  <button id="help">Help</button>
+  <button id="export" class="main">Export PDF</button>
+</header>
+
+<section id="tray" aria-label="Photos">
+  <div id="trayhead">
+    <select id="filter" aria-label="Which photos to show">
+      <option value="unused">Not in the book</option>
+      <option value="all">All photos</option>
+      <option value="undated">Without a date</option>
+    </select>
+    <button id="rescan" title="Look for new photos in your folder">Refresh</button>
+  </div>
+  <div id="photos"></div>
+  <div id="settings" hidden></div>
+</section>
+
+<main>
+  <div id="spread"></div>
+  <div id="tools"></div>
+</main>
+<nav id="strip" aria-label="Pages"></nav>
+<img id="ghost" alt="">
+<dialog id="dlg"></dialog>
+
+<script type="text/plain" id="font"><!--FONT--></script>
+<script type="text/plain" id="libheif"><!--LIBHEIF--></script>
+<script type="text/plain" id="licences"><!--LICENCES--></script>
+<script type="text/plain" id="worker"><!--WORKER--></script>
+<script>
+/*CODE*/
+// Photo book editor. Everything runs in this page; photos never leave the computer.
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+let S, pages, size, cfg, design = '', rev, byId, cur = 0, sel = null;      // sel = slot index on page cur
+let past = [], future = [], saveTimer, saving = false, dirty = false, blocked = false;
+const snap = () => clone({ pages, size, cfg, design });
+const clone = o => JSON.parse(JSON.stringify(o));
+const uid = () => 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const place = id => ({ id, fx: .5, fy: .5, z: 1, r: 0 });
+const img = (kind, s) => engine.image(kind, s, redraw);
+let redrawTimer; const redraw = () => { clearTimeout(redrawTimer); redrawTimer = setTimeout(() => drag ? redraw() : (drawSpread(), drawStrip()), 50); };
+
+/* ---------- changes, undo, saving ---------- */
+let lastTag = null;
+function change(fn, tag = null) {          // same tag in a row = one undo step
+  if (!tag || tag !== lastTag) { past.push(snap()); if (past.length > 200) past.shift(); }
+  lastTag = tag; future = []; note = ''; fn(); touch();
+}
+function touch() { dirty = true; status('Saving…'); clearTimeout(saveTimer); saveTimer = setTimeout(save, 500); }
+let note = '';
+function status(t) { $('saved').textContent = note ? `${note} · ${t}` : t; }
+async function save() {
+  if (blocked || !dirty) return true;
+  if (saving) { await new Promise(r => setTimeout(r, 100)); return save(); }
+  saving = true; dirty = false;
+  try {
+    rev = await engine.saveBook({ rev, size, set: cfg, design, pages }); if (!dirty) status('Saved');
+    return true;
+  } catch (e) {
+    if (e.message === 'conflict') { blocked = true; notice('Open in another window', 'The book was changed in another window, so nothing more is saved here. Reload this page to continue with the newest version.', 'Reload', () => location.reload()); status('Not saved'); return false; }
+    dirty = true; status('Not saved. Use Book → Save as file'); clearTimeout(saveTimer); saveTimer = setTimeout(save, 4000); return false; }
+  finally { saving = false; }
+}
+function step(from, to) { if (!from.length) return; to.push(snap()); ({ pages, size, cfg, design } = from.pop()); lastTag = null; sel = null; cur = Math.min(cur, pages.length - 1); touch(); render(); if (!$('settings').hidden) drawSettings(); }
+addEventListener('beforeunload', e => { if (dirty || saving) e.preventDefault(); });
+
+/* ---------- geometry ---------- */
+const PT = 72 / 25.4;                               // points per mm
+const shift = i => { const d = (cfg.side - S.defaults.side + (cfg.w - S.defaults.w) / 2) * PT; return (i + 1) % 2 ? S.shift - d : d; };  // page 1 is a right-hand page; mirrored
+const drop = () => (cfg.top - S.defaults.top + (cfg.h - S.defaults.h) / 2) * PT;
+function frame(t, i) {                               // photo spaces on page i, as large as the frame allows; same as frame() in server.py
+  const ref = S.templates[t === '1-upright' ? '2-side' : t], span = k => Math.max(...ref.map(s => s[k + 2])) - Math.min(...ref.map(s => s[k]));
+  const w = span(0), h = span(1), { cx, cy, size: full } = S.frame, X = cx + shift(i), Y = cy + drop();
+  const k = Math.min(cfg.w / S.defaults.w * (w > 440 ? 1 : full / w), cfg.h / S.defaults.h * (h > 440 ? 1 : full / h));
+  return S.templates[t].map(([a, b, c, d]) => [X + (a - cx) * k, Y + (b - cy) * k, X + (c - cx) * k, Y + (d - cy) * k]);
+}
+const textWidth = i => { const x = S.caption.cx + shift(i); return 2 * Math.min(x, S.page[0] - x) - 40; };  // same limit as the PDF export
+const dims = s => { const p = byId[s.id]; return s.r % 2 ? [p.h, p.w] : [p.w, p.h]; };
+function fit(s, W, H) { const [w, h] = dims(s), k = Math.max(W / w, H / h) * s.z; return { k, w: w * k, h: h * k, x: (W - w * k) * s.fx, y: (H - h * k) * s.fy }; }
+const spreadOf = i => i % 2 ? [i, i + 1] : [i - 1, i];  // 0-based: [-,0] [1,2] [3,4]
+function scale() {
+  const b = $('spread').getBoundingClientRect();
+  return Math.max(.2, Math.min((b.width - 48) / (S.page[0] * 2), (b.height - 30) / S.page[1]));
+}
+
+/* ---------- drawing ---------- */
+function drawImage(box, s, W, H) { const f = fit(s, W, H), im = box.querySelector('img'); Object.assign(im.style, { width: f.w + 'px', height: f.h + 'px', left: f.x + 'px', top: f.y + 'px' }); }
+function drawSpread() {
+  const u = scale(), host = $('spread'); host.replaceChildren();
+  for (const i of spreadOf(cur)) {
+    const pg = pages[i], d = el('div', 'page' + (pg ? '' : ' blank') + (i === cur && pg ? ' on' : ''));
+    d.style.width = S.page[0] * u + 'px'; d.style.height = S.page[1] * u + 'px'; host.append(d);
+    if (!pg) continue;
+    d.addEventListener('pointerdown', e => { if (e.target === d) { cur = i; sel = null; render(); } });
+    d.dataset.page = i; d.append(el('span', 'num', i + 1));
+    const days = gapOf(filled(pg)); if (days > cfg.gap) d.append(el('span', 'far', `Photos are ${days < 2 ? Math.round(days * 24) + ' hours' : Math.round(days) + ' days'} apart`));
+    frame(pg.t, i).forEach(([x0, y0, x1, y1], n) => {
+      const s = pg.s[n], ok = s && byId[s.id], W = (x1 - x0) * u, H = (y1 - y0) * u;
+      const b = el('div', 'slot' + (ok ? '' : ' none') + (i === cur && n === sel ? ' sel' : ''));
+      b.dataset.page = i; b.dataset.slot = n;
+      Object.assign(b.style, { left: x0 * u + 'px', top: y0 * u + 'px', width: W + 'px', height: H + 'px' });
+      if (ok) {
+        const im = el('img'); im.src = img('preview', s); im.alt = byId[s.id].file; b.append(im); drawImage(b, s, W, H);
+        b.append(el('span', 'nr', byId[s.id].n));
+        const dpi = 72 / fit(s, x1 - x0, y1 - y0).k;
+        if (dpi < 150) { const l = el('span', 'low', `${Math.round(dpi)} dpi`); l.title = 'This photo may look blurry in print'; b.append(l); }
+      } else b.textContent = s ? 'Photo is missing' : 'Drop a photo here';
+      b.addEventListener('pointerdown', e => grabSlot(e, i, n, b, u));
+      b.addEventListener('wheel', e => { if (!ok || !(e.ctrlKey || e.metaKey)) return; e.preventDefault(); e.stopPropagation(); zoomBy(i, n, e.deltaY < 0 ? 1.05 : 1 / 1.05); }, { passive: false });
+      d.append(b);
+    });
+    const c = el('input', 'cap'), k = S.caption; c.value = pg.c; c.placeholder = 'Click to add text'; c.maxLength = 400; c.setAttribute('aria-label', `Caption, page ${i + 1}`);
+    const half = Math.max(40, textWidth(i) / 2), fs = pg.fs || size, h = Math.max(fs * 1.5, 19 / u);
+    Object.assign(c.style, { left: (k.cx + shift(i) - half) * u + 'px', width: half * 2 * u + 'px', height: h * u + 'px', top: (k.baseline - fs * .41 - h / 2) * u + 'px', fontSize: fs * u + 'px' });
+    c.style.setProperty('--fs', fs * u + 'px'); c.style.setProperty('--h', h * u + 'px'); tooLong(c, fs, i);
+    c.addEventListener('focus', () => { if (cur !== i || sel !== null) { cur = i; sel = null; marks(); drawTools(); } });
+    c.addEventListener('input', () => { change(() => pg.c = c.value, 'cap' + pg.k); tooLong(c, pg.fs || size, i); });
+    c.addEventListener('blur', () => lastTag = null);
+    c.addEventListener('keydown', e => { if (e.key === 'Enter') c.blur(); });
+    d.append(c);
+  }
+}
+const pen = document.createElement('canvas').getContext('2d');
+function tooLong(c, fs, i) {
+  pen.font = '100px Caption'; const long = pen.measureText(c.value.trim()).width * fs / 100 > textWidth(i);
+  c.classList.toggle('long', long); c.title = long ? 'Too long for one line at this size' : '';
+}
+function sizeTools() {                                // one size for the book, and an optional one per page
+  const g = el('div', 'set'), pg = pages[cur], k = S.caption;
+  const field = (label, v, hint, set) => {
+    const e = el('input', 'nrin'); e.type = 'number'; e.min = k.min; e.max = k.max; e.step = .5; e.value = v ?? ''; e.placeholder = hint; e.setAttribute('aria-label', label);
+    e.oninput = () => { const n = e.valueAsNumber, empty = e.value === '' && !e.validity.badInput; if (empty ? hint === '' : !(n >= k.min && n <= k.max)) return; set(empty ? null : n); drawSpread(); $('undo').disabled = false; $('redo').disabled = true; };
+    e.onchange = () => { lastTag = null; drawTools(); }; return e;
+  };
+  g.append(el('span', 'info', 'Text size: all pages'), field('Text size for all pages', size, '', n => change(() => size = n, 'size')));
+  if (pg) {
+    g.append(el('span', 'info', `page ${cur + 1}`), field(`Text size for page ${cur + 1} only`, pg.fs, String(size), n => change(() => pg.fs = n, 'fs' + pg.k)));
+    if (pg.fs) { const b = el('button', '', 'Use size of all pages'); b.onclick = () => { change(() => pg.fs = null); drawSpread(); drawTools(); $('undo').disabled = false; $('redo').disabled = true; }; g.append(b); }
+  }
+  return g;
+}
+function marks() {                                    // move the selection without rebuilding
+  const [a] = spreadOf(cur);
+  document.querySelectorAll('.page').forEach((p, j) => p.classList.toggle('on', a + j === cur && !!pages[cur]));
+  document.querySelectorAll('.slot').forEach(b => b.classList.toggle('sel', +b.dataset.page === cur && +b.dataset.slot === sel));
+  document.querySelectorAll('.mini').forEach(m => m.classList.toggle('on', +m.dataset.page === cur));
+}
+function icon(t) {
+  const sv = (n, a) => { const e = document.createElementNS('http://www.w3.org/2000/svg', n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const g = sv('svg', { viewBox: '180 66 467 463', 'aria-hidden': 'true' });
+  for (const [x, y, X, Y] of S.templates[t]) g.append(sv('rect', { x: x + 5, y: y + 5, width: X - x - 10, height: Y - y - 10 }));
+  return g;
+}
+function drawTools() {
+  const host = $('tools'), pg = pages[cur]; host.replaceChildren();
+  const send = el('form', 'set'), nr = (label, v) => { const e = el('input', 'nrin'); e.type = 'number'; e.min = 1; e.max = S.photos.length; e.required = true; e.value = v; e.setAttribute('aria-label', label); return e; };
+  const chosen = pg && sel !== null && pg.s[sel] && byId[pg.s[sel].id], fa = nr('Photo number', chosen ? chosen.n : ''), fb = nr('Send to number', ''), ok = el('button', '', 'Send');
+  send.append(el('span', 'info', 'Send photo'), fa, el('span', 'info', 'to no.'), fb, ok);
+  send.onsubmit = e => { e.preventDefault(); sendTo(+fa.value, +fb.value); };
+  const add = (set, text, fn, off) => { const b = el('button', '', text); b.disabled = !!off; b.onclick = fn; set.append(b); };
+  if (pg) for (const n of [1, 2, 3, 4]) {
+    if ((n < cfg.min || n > cfg.max) && n !== S.templates[pg.t].length) continue;
+    const g = el('div', 'set'); g.append(el('span', 'info', n));
+    for (const t in S.templates) if (S.templates[t].length === n) {
+      const b = el('button', 'lay'); b.append(icon(t)); b.title = `Layout with ${n} photo${n > 1 ? 's' : ''}`; b.setAttribute('aria-label', 'Layout ' + t); b.setAttribute('aria-pressed', pg.t === t);
+      b.onclick = () => setLayout(t); g.append(b);
+    }
+    host.append(g);
+  }
+  const s = pg && sel !== null && pg.s[sel];
+  if (s && byId[s.id]) {
+    const g = el('div', 'set'), z = el('input'); z.id = 'zoom'; z.type = 'range'; z.min = 1; z.max = 4; z.step = .01; z.value = s.z; z.setAttribute('aria-label', 'Zoom');
+    z.oninput = () => { change(() => s.z = +z.value, 'z' + pg.k + sel); redrawSlot(cur, sel); }; z.onchange = () => { lastTag = null; drawSpread(); drawStrip(); };
+    g.append(el('span', 'info', 'Zoom'), z);
+    add(g, 'Rotate', () => { change(() => { s.r = (s.r + 1) % 4; s.fx = s.fy = .5; }); render(); });
+    add(g, 'Remove photo', removePhoto); host.append(g);
+  } else {
+    const g = el('div', 'set');
+    add(g, 'Move earlier', () => movePage(-1), cur < 1); add(g, 'Move later', () => movePage(1), cur >= pages.length - 1);
+    add(g, 'Add page', addPage); add(g, 'Delete page', () => { change(() => pages.splice(cur, 1)); cur = Math.max(0, Math.min(cur, pages.length - 1)); sel = null; render(); }, !pg);
+    host.append(g);
+  }
+  host.append(send, sizeTools());
+}
+function drawStrip() {
+  const host = $('strip'), keep = host.scrollLeft; host.replaceChildren();
+  const k = 100 / S.page[0];
+  for (let a = -1; a < pages.length; a += 2) {
+    const sp = el('div', 'sp');
+    for (const i of [a, a + 1]) {
+      const pg = pages[i]; if (!pg) { if (i < 0) sp.append(el('div', 'mini ghost')); continue; }
+      const m = el('button', 'mini' + (i === cur ? ' on' : '') + (pg.s.some(s => !s || !byId[s.id]) ? ' todo' : '')); m.dataset.page = i; m.title = pg.c || `Page ${i + 1}`; m.setAttribute('aria-label', `Page ${i + 1}`);
+      frame(pg.t, i).forEach(([x0, y0, x1, y1], n) => {
+        const q = el('i'), s = pg.s[n]; Object.assign(q.style, { left: x0 * k + 'px', top: y0 * k + 'px', width: (x1 - x0) * k + 'px', height: (y1 - y0) * k + 'px' });
+        if (s && byId[s.id]) { q.dataset.bg = `url(${img('thumb', s)})`; q.style.backgroundPosition = `${s.fx * 100}% ${s.fy * 100}%`; } m.append(q);
+      });
+      m.append(el('b', '', i + 1)); m.addEventListener('pointerdown', e => grabPage(e, i)); m.addEventListener('click', e => { if (e.detail === 0) go(i); }); sp.append(m); seen.observe(m);
+    }
+    host.append(sp);
+  }
+  host.scrollLeft = keep;
+}
+const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.querySelectorAll('i[data-bg]').forEach(q => q.style.backgroundImage = q.dataset.bg); seen.unobserve(e.target); } }), { rootMargin: '300px' });
+function usage() { const m = {}; pages.forEach((p, i) => p.s.forEach(s => s && (m[s.id] ??= i + 1))); return m; }
+function drawTray() {
+  const host = $('photos'), keep = host.scrollTop, used = usage(), f = $('filter').value; host.replaceChildren();
+  const list = S.photos.filter(p => f === 'all' || (f === 'unused' ? !used[p.id] : !p.date));
+  let head = null, grid;
+  for (const p of list) {
+    const h = p.date ? new Date(p.date).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : 'Without a date';
+    if (h !== head) { host.append(el('h2', '', h)); grid = el('div', 'grid'); host.append(grid); head = h; }
+    const b = el('button', 'ph' + (used[p.id] ? ' used' : '')), im = el('img'); im.loading = 'lazy'; im.src = img('thumb', p); im.alt = p.file; b.append(im);
+    b.append(el('span', 'nr', p.n)); b.title = `No. ${p.n}\n` + p.file + (p.date ? '\n' + new Date(p.date).toLocaleString('en-GB') : ''); if (used[p.id]) b.append(el('span', '', 'p. ' + used[p.id]));
+    b.addEventListener('pointerdown', e => grabTray(e, p));
+    b.addEventListener('click', e => { if (e.detail === 0) pick(p); });  // keyboard
+    grid.append(b);
+  }
+  if (!list.length) host.append(el('p', 'empty', f === 'unused' && S.photos.length ? 'Every photo is in the book.' : 'No photos here.'));
+  host.scrollTop = keep;
+  const n = Object.keys(used).length;
+  $('count').textContent = `${pages.length} pages · ${n} of ${S.photos.length} photos used` + (design ? ` · Design: ${design}` : '');
+}
+function render() { drawSpread(); drawTools(); drawStrip(); drawTray(); $('undo').disabled = !past.length; $('redo').disabled = !future.length; }
+function preload() { const [a, b] = spreadOf(cur); for (const i of [b + 1, b + 2, a - 1, a - 2]) pages[i]?.s.forEach(s => { if (s && byId[s.id]) new Image().src = img('preview', s); }); }
+function go(i, keep) { if (!pages[i]) return; cur = i; if (!keep) sel = null; lastTag = null; drawSpread(); drawTools(); marks(); preload(); document.querySelector(`.mini[data-page="${i}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }
+
+/* ---------- moving photos: pages grow and shrink within the limits in Settings, captions stay put ---------- */
+const filled = pg => pg.s.filter(Boolean);
+const fresh = s => ({ ...s, fx: .5, fy: .5, z: 1 });
+const layouts = n => Object.keys(S.templates).filter(t => S.templates[t].length === n);
+const loss = (t, list) => S.templates[t].reduce((sum, [a, b, c, d], i) => { if (!list[i] || !byId[list[i].id]) return sum; const [w, h] = dims(list[i]), p = w / h, q = (c - a) / (d - b); return sum + 1 - Math.min(p, q) / Math.max(p, q); }, 0);
+function newPage() { const t = layouts(Math.min(cfg.max, Math.max(cfg.min, 2)))[0]; return { k: uid(), t, s: S.templates[t].map(() => null), c: '' }; }
+function gapOf(list) {                                // longest pause in days between the photos; undated ones don't count
+  const d = list.map(s => byId[s.id]?.date).filter(Boolean).map(x => +new Date(x)).sort((a, b) => a - b);
+  return d.reduce((m, x, i) => i ? Math.max(m, (x - d[i - 1]) / 864e5) : 0, 0);
+}
+function arrange(pg, list) {                          // keeps the layout if it still fits, else the one that crops least
+  const now = S.templates[pg.t].length, n = Math.max(1, list.length, Math.min(cfg.min, now));
+  if (now !== n) pg.t = layouts(n).sort((a, b) => loss(a, list) - loss(b, list))[0];
+  pg.s = S.templates[pg.t].map((_, i) => list[i] ? fresh(list[i]) : null);
+}
+function takeOut(i, n) { const pg = pages[i]; if (filled(pg).length > cfg.min) arrange(pg, pg.s.filter((s, j) => s && j !== n)); else pg.s[n] = null; }
+function spill(to, list, keep) {                      // page `to` gets `list`; what is over the maximum moves to the next page
+  const last = () => { let j = list.length - 1; if (list[j] === keep) j--; return list.splice(j, 1)[0]; }, over = [];
+  while (list.length > cfg.max) over.unshift(last());
+  const next = pages[to + 1], joined = next && [...over, ...filled(next)];
+  if (next && gapOf(joined) <= cfg.gap) {
+    arrange(pages[to], list);
+    if (joined.length > cfg.max) spill(to + 1, joined, null); else arrange(next, joined);
+  } else {                                            // nothing there, or from another time: start a page in between
+    while (over.length < cfg.min && list.length > cfg.min) over.unshift(last());
+    arrange(pages[to], list); const pg = newPage(); pages.splice(to + 1, 0, pg); arrange(pg, over);
+  }
+}
+function moveTo(s, from, fromSlot, to, at) {          // insert photo s on page `to` before space `at`
+  const pg = pages[to], order = pg.s.map((x, j) => ({ x, j })), item = { x: s, j: -1 };
+  order.splice(at, 0, item);
+  const list = order.filter(o => o.x && !(from === to && o.j === fromSlot)).map(o => o.x), away = from !== null && from !== to, left = pages[from];
+  if (away) takeOut(from, fromSlot);
+  if (from !== to && list.length > cfg.max) { spill(to, list, s); note = 'Page was full, so the rest moved on to the next page'; } else arrange(pg, list);
+  sel = pg.s.findIndex(x => x?.id === s.id);
+  if (away && !filled(left).length && !left.c) pages.splice(pages.indexOf(left), 1);  // its only photo has left
+  cur = pages.indexOf(pg);
+}
+function addTo(i, s, from = null, fromSlot) {         // anywhere on a page: first empty space, else at the end
+  const pg = pages[i], n = pg.s.findIndex(x => !x);
+  if (n < 0) return moveTo(s, from, fromSlot, i, pg.s.length);
+  pg.s[n] = fresh(s); if (from !== null) { const left = pages[from]; takeOut(from, fromSlot); if (!filled(left).length && !left.c) pages.splice(from, 1); }
+  cur = pages.indexOf(pg); sel = n;
+}
+/* ---------- applying the settings: every page that already follows them stays exactly as it is ---------- */
+function tidy(fill) {
+  const before = pages, out = []; let run = [];
+  const flush = () => { if (run.length) out.push(...plan(run)); run = []; };
+  for (const pg of fill ? [{ s: fill, c: '' }] : pages) if (filled(pg).length) run.push(pg); else { flush(); out.push(pg); }
+  flush(); const at = before[cur]?.k, first = before[cur] && filled(before[cur])[0]?.id;
+  pages = out; cur = Math.max(0, pages.findIndex(p => p.k === at)); if (pages[cur]?.k !== at && first) cur = find(first)?.[0] ?? 0; sel = null;
+  return pages.filter(p => !before.includes(p)).length;
+}
+function plan(run) {                                  // cheapest way to cut the photos, in their order, into pages
+  const seq = [], starts = {}; for (const pg of run) { starts[seq.length] = pg; seq.push(...filled(pg)); }
+  const n = seq.length, best = Array.from({ length: n + 1 }, () => new Map()); best[0].set('', { cost: 0 });
+  const touched = pg => pg.c || pg.fs || pg.s.some(s => s && (s.z !== 1 || s.r || s.fx !== .5 || s.fy !== .5));
+  for (let i = 0; i < n; i++) for (let k = 1; k <= cfg.max && i + k <= n; k++) {
+    const list = seq.slice(i, i + k), gap = gapOf(list); if (gap > cfg.gap) continue;
+    let base = .15 + Math.min(1.5, .35 * gap) + 10 * Math.max(0, cfg.min - k), texts = 0;
+    for (let j = i; j < i + k; j++) if (starts[j]?.c) { texts++; if (j > i) base += .5; }
+    base += 3 * Math.max(0, texts - 1);
+    const old = starts[i], same = old?.t && filled(old).length === k && S.templates[old.t].length <= cfg.max;
+    const options = layouts(k).map(t => ({ t, cost: base + loss(t, list) }));
+    if (same) options.push({ t: old.t, cost: base - (touched(old) ? 4 : 1), old });
+    for (const o of options) for (const [prev, b] of best[i]) {
+      const cost = b.cost + o.cost + (prev === o.t ? .15 : 0), has = best[i + k].get(o.t);
+      if (!has || cost < has.cost) best[i + k].set(o.t, { cost, i, prev, old: o.old });
+    }
+  }
+  const res = []; let i = n, t = [...best[n]].sort((a, b) => a[1].cost - b[1].cost)[0][0];
+  while (i) {
+    const b = best[i].get(t);
+    if (b.old) res.unshift(b.old);
+    else {
+      const from = []; for (let j = b.i; j < i; j++) if (starts[j]) from.push(starts[j]);
+      res.unshift({ k: uid(), t, s: seq.slice(b.i, i).map(fresh), c: from.map(p => p.c).filter(Boolean).join(' · '), fs: from.find(p => p.fs)?.fs ?? null });
+    }
+    i = b.i; t = b.prev;
+  }
+  return res;
+}
+function drawSettings(message = '') {
+  const host = $('settings'), box = {}, R = S.room, mm = x => Math.round(x * 10) / 10;
+  const L = { ...S.limits, top: [0, mm(R.h - cfg.h)], side: [0, mm(R.w - cfg.w)] };
+  const within = (x, hi) => mm(Math.min(Math.max(x, 0), hi));
+  const set = (key, v) => {                         // a new size keeps the frame's middle where it is, as far as the page allows
+    if (key === 'h') cfg.top = within(cfg.top - (v - cfg.h) / 2, R.h - v);
+    if (key === 'w') cfg.side = within(cfg.side - (v - cfg.w) / 2, R.w - v);
+    cfg[key] = v; L.top[1] = mm(R.h - cfg.h); L.side[1] = mm(R.w - cfg.w);
+    for (const k of ['top', 'side']) if (k !== key && box[k]) { box[k].value = cfg[k]; box[k].max = L[k][1]; }
+  };
+  host.replaceChildren(el('h2', '', 'Settings'), el('p', '', 'These apply to every page.'));
+  const group = t => { const f = el('fieldset'); f.append(el('legend', '', t)); host.append(f); return f; };
+  const field = (into, key, text, unit, step, live) => {
+    const l = el('label'), e = el('input', 'nrin'); l.append(el('span', '', text), e, el('span', '', unit));
+    Object.assign(e, { type: 'number', min: L[key][0], max: L[key][1], step, value: cfg[key] }); into.append(l); box[key] = e;
+    const good = () => { const v = e.valueAsNumber; return v >= L[key][0] && v <= L[key][1] && (step !== 1 || Number.isInteger(v)); };
+    if (live) e.oninput = () => { if (good()) { change(() => set(key, e.valueAsNumber), 'set' + key); drawSpread(); $('undo').disabled = false; $('redo').disabled = true; } };
+    e.onchange = () => {
+      lastTag = null; if (!good()) return drawSettings(`Enter a number from ${L[key][0]} to ${L[key][1]}.`);
+      if (live) return drawStrip(); if (cfg[key] === e.valueAsNumber) return;
+      let n; change(() => { cfg[key] = e.valueAsNumber; if (key === 'min') cfg.max = Math.max(cfg.max, cfg.min); if (key === 'max') cfg.min = Math.min(cfg.max, cfg.min); n = tidy(); });
+      render(); go(cur); drawSettings(n ? `${n} page${n > 1 ? 's were' : ' was'} rearranged. Undo brings the old pages back.` : 'All pages already fit.');
+    };
+  };
+  const z = group('Picture frame size');
+  field(z, 'w', 'Width', 'mm', .5, true); field(z, 'h', 'Height', 'mm', .5, true);
+  z.append(el('p', '', 'Every layout grows until it fills the frame and keeps its shape, so your crops stay the same. Layouts with photos side by side need width, tall ones need height.'));
+  const zr = el('div', 'row'), zb = el('button', '', 'As big as fits'); zb.onclick = () => { change(() => Object.assign(cfg, { w: 274, h: 175, top: 8, side: 10 })); render(); drawSettings('The frame leaves a margin for trimming and the spine.'); }; zr.append(zb); z.append(zr);
+  const a = group('Picture position');
+  field(a, 'top', 'From the top', 'mm', .5, true); field(a, 'side', 'From the outer side', 'mm', .5, true);
+  a.append(el('p', '', 'These place the frame. Layouts that don\'t fill it sit in its middle. Keep at least 5 mm to the page edges, because print shops trim them.'), el('p', '', 'The outer side is the edge away from the spine, so left and right pages mirror each other. The text stays centred under the frame.'));
+  const r = el('div', 'row'), b = el('button', '', 'Use standard size and position'); b.onclick = () => { change(() => { for (const k of ['w', 'h', 'top', 'side']) cfg[k] = S.defaults[k]; }); render(); drawSettings(); }; r.append(b); a.append(r);
+  const c = group('Photos per page'); field(c, 'min', 'At least', '', 1); field(c, 'max', 'At most', '', 1);
+  const d = group('Time between photos'); field(d, 'gap', 'New page after', 'days', .25);
+  d.append(el('p', '', 'Photos taken further apart than this never share a page when pages are arranged. If too few photos are close in time, their page stays below the minimum.'));
+  const q = el('div', 'row'), w = el('button', '', 'Apply to all pages now');
+  w.onclick = () => { const was = [snap(), cur], n = tidy(); if (n) { const done = snap(); [{ pages }, cur] = was; change(() => ({ pages } = done)); cur = Math.min(cur, pages.length - 1); } render(); go(cur); drawSettings(n ? `${n} new page${n > 1 ? 's' : ''} made where pages broke the rules. The others are unchanged. Undo brings the old pages back.` : 'All pages already fit.'); };
+  q.append(w); d.append(q);
+  const m = el('p', '', message); m.setAttribute('role', 'status'); m.style.color = 'var(--ink)'; host.append(m);
+  const x = el('div', 'row'), y = el('button', 'main', 'Done'); y.onclick = () => toggleSettings(false); x.append(y); host.append(x);
+}
+function toggleSettings(on = $('settings').hidden) { $('settings').hidden = !on; $('conf').setAttribute('aria-expanded', on); if (on) drawSettings(); }
+function trade(a, b, c, d) { const x = pages[a].s[b], y = pages[c].s[d]; pages[c].s[d] = x && fresh(x); pages[a].s[b] = y && fresh(y); cur = c; sel = d; }
+function find(id) { for (let i = 0; i < pages.length; i++) { const n = pages[i].s.findIndex(s => s?.id === id); if (n >= 0) return [i, n]; } return null; }
+function sendTo(a, b) {                               // photo no. a goes to the place of photo no. b
+  const A = S.photos[a - 1], B = S.photos[b - 1];
+  if (!A || !B) return notice('No such photo', `Photo numbers run from 1 to ${S.photos.length}.`);
+  if (A === B) return;
+  const here = cur === undefined || sel === null ? null : pages[cur]?.s[sel], from = here?.id === A.id ? [cur, sel] : find(A.id), to = find(B.id);
+  if (!to) return notice(`Photo ${b} is not in the book`, 'Choose the number of a photo that is on a page.');
+  change(() => {
+    moveTo(from ? pages[from[0]].s[from[1]] : place(A.id), from ? from[0] : null, from?.[1], to[0], to[1] + (from && from[0] === to[0] && from[1] < to[1] ? 1 : 0));
+  });
+  render(); go(cur, true);
+}
+
+/* ---------- editing ---------- */
+const slotBox = (i, n) => document.querySelector(`.slot[data-page="${i}"][data-slot="${n}"]`);
+function redrawSlot(i, n) { const b = slotBox(i, n); if (b) drawImage(b, pages[i].s[n], b.clientWidth, b.clientHeight); $('undo').disabled = false; $('redo').disabled = true; }
+let wheelTimer;
+function zoomBy(i, n, f) { const s = pages[i].s[n]; change(() => s.z = Math.min(4, Math.max(1, s.z * f)), 'z' + pages[i].k + n); redrawSlot(i, n); if ($('zoom') && i === cur && n === sel) $('zoom').value = s.z; clearTimeout(wheelTimer); wheelTimer = setTimeout(() => { if (!drag) drawSpread(); }, 500); }
+function setLayout(t) {
+  const pg = pages[cur]; if (pg.t === t) return;
+  change(() => { const have = pg.s.filter(Boolean); pg.t = t; pg.s = S.templates[t].map((_, n) => have[n] ? { ...have[n], fx: .5, fy: .5, z: 1 } : null); });
+  sel = null; render();
+}
+function removePhoto() { if (sel === null || !pages[cur]?.s[sel]) return; change(() => takeOut(cur, sel)); sel = null; render(); }
+function addPage() { const at = pages.length ? cur + 1 : 0; change(() => pages.splice(at, 0, newPage())); cur = at; sel = null; render(); go(at); }
+function movePage(d) { change(() => pages.splice(cur + d, 0, pages.splice(cur, 1)[0])); cur += d; render(); go(cur); }
+function pick(p) {                                    // click in the tray: into the selected space, else add to the page
+  const pg = pages[cur]; if (!pg) return;
+  change(() => { const s = place(p.id); if (sel !== null && !pg.s[sel]) pg.s[sel] = s; else if (sel !== null) moveTo(s, null, undefined, cur, sel + 1); else addTo(cur, s); }); render();
+}
+
+/* ---------- dragging: inside a photo moves the crop, onto another swaps ---------- */
+let drag = null;
+function under(e) { return document.elementsFromPoint(e.clientX, e.clientY).find(x => x.classList.contains('slot')); }
+function ghost(e, s) { const g = $('ghost'); if (!s) { g.style.display = 'none'; g.removeAttribute('src'); return; } const src = img('thumb', s); if (g.getAttribute('src') !== src) g.src = src; Object.assign(g.style, { display: 'block', left: e.clientX + 'px', top: e.clientY + 'px' }); }
+function track(move, end) {
+  const stop = (e, cancel) => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', off); ghost(); clearAim(); const d = drag; drag = null; end(e, d, cancel); };
+  const up = e => stop(e, false), off = e => stop(e, true);
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', off);
+}
+const clearAim = () => document.querySelectorAll('.drop,.before,.after,.into,.here').forEach(x => x.classList.remove('drop', 'before', 'after', 'into', 'here'));
+function aim(e, own, from = null) {                  // on a photo: insert beside it (from the book, its middle swaps); elsewhere on a page: add
+  clearAim(); const b = under(e);
+  if (b) {
+    if (b === own) return { own: true };
+    const page = +b.dataset.page, slot = +b.dataset.slot, r = b.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
+    const side = !pages[page].s[slot] ? null : from === null ? (x < .5 ? 'before' : 'after') : x < .3 ? 'before' : x > .7 ? 'after' : null;
+    b.classList.add(side || 'drop'); return { page, slot, side };
+  }
+  const m = mini(e) || document.elementsFromPoint(e.clientX, e.clientY).find(x => x.classList.contains('page') && x.dataset.page);
+  if (m && +m.dataset.page !== from) { m.classList.add('into'); return { page: +m.dataset.page, whole: true }; }
+  return null;
+}
+const mini = e => document.elementsFromPoint(e.clientX, e.clientY).find(x => x.classList.contains('mini') && !x.classList.contains('ghost'));
+function edgeScroll(e) { const h = $('strip'), r = h.getBoundingClientRect(); if (e.clientY > r.top) h.scrollLeft += e.clientX < r.left + 70 ? -24 : e.clientX > r.right - 70 ? 24 : 0; }
+function land(t, s, from, fromSlot) {                 // carry out what aim() showed
+  if (t.whole) addTo(t.page, s, from, fromSlot);
+  else if (t.side) moveTo(s, from, fromSlot, t.page, t.slot + (t.side === 'after' ? 1 : 0));
+  else if (from === null) { pages[t.page].s[t.slot] = fresh(s); cur = t.page; sel = t.slot; }
+  else trade(from, fromSlot, t.page, t.slot);
+}
+function grabPage(e, i) {                             // drag a page in the strip to reorder pages
+  if (e.button) return; e.preventDefault(); const x = e.clientX, y = e.clientY; drag = { moved: false };
+  const first = filled(pages[i])[0];
+  track(e => { if (!drag.moved && Math.hypot(e.clientX - x, e.clientY - y) < 6) return; drag.moved = true; ghost(e, first && byId[first.id] ? first : null); edgeScroll(e); clearAim(); const m = mini(e); if (m && +m.dataset.page !== i) m.classList.add('here'); },
+    (e, d, cancel) => { if (cancel) return; if (!d.moved) return go(i); const m = mini(e); if (!m) return; let to = +m.dataset.page; if (to === i || to === i + 1) return; if (to > i) to--;
+      change(() => pages.splice(to, 0, pages.splice(i, 1)[0])); cur = to; sel = null; render(); });
+}
+function grabTray(e, p) {
+  if (e.button) return; e.preventDefault(); const x = e.clientX, y = e.clientY; drag = { moved: false };
+  track(e => { if (!drag.moved && Math.hypot(e.clientX - x, e.clientY - y) < 5) return; drag.moved = true; ghost(e, p); edgeScroll(e); drag.to = aim(e); },
+    (e, d, cancel) => { if (cancel) return; if (!d.moved) return pick(p); if (d.to) { change(() => land(d.to, place(p.id), null)); render(); } });
+}
+function grabSlot(e, i, n, box, u) {
+  if (e.button) return; e.preventDefault(); document.activeElement?.blur();
+  cur = i; sel = n; marks(); drawTools();
+  const s = pages[i].s[n]; if (!s || !byId[s.id]) return;
+  const x = e.clientX, y = e.clientY, W = box.clientWidth, H = box.clientHeight, f = fit(s, W, H), was = { fx: s.fx, fy: s.fy }; drag = { moved: false, out: false };
+  const clamp = v => Math.min(1, Math.max(0, v));
+  track(e => {
+    if (!drag.moved && Math.hypot(e.clientX - x, e.clientY - y) < 4) return; drag.moved = true;
+    const t = aim(e, box, i); drag.to = t; drag.out = !t?.own; edgeScroll(e);
+    if (drag.out) { Object.assign(s, was); ghost(e, s); }
+    else { ghost(); const rx = W - f.w, ry = H - f.h; s.fx = Math.abs(rx) < .5 ? .5 : clamp((f.x + e.clientX - x) / rx); s.fy = Math.abs(ry) < .5 ? .5 : clamp((f.y + e.clientY - y) / ry); }
+    drawImage(box, s, W, H);
+  }, (e, d, cancel) => {
+    const now = { fx: s.fx, fy: s.fy }; Object.assign(s, was);
+    if (cancel || !d.moved) return render();
+    if (!d.out) { change(() => Object.assign(s, now)); return render(); }
+    if (d.to) change(() => land(d.to, s, i, n));
+    else if (document.elementsFromPoint(e.clientX, e.clientY).some(q => q.id === 'tray')) { change(() => takeOut(i, n)); sel = null; }
+    render();
+  });
+}
+
+/* ---------- saving, loading and resetting the whole design ---------- */
+function fromScratch() {
+  cfg = { ...S.defaults }; size = S.caption.size; design = ''; pages = []; cur = 0;
+  const dated = S.photos.some(p => p.date) ? S.photos.filter(p => p.date) : S.photos; if (dated.length) { tidy(dated.map(p => place(p.id))); pages[0].c = year(); } cur = 0;
+}
+const when = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+function year() {                                     // the year most photos are from
+  const n = {}; for (const p of S.photos) if (p.date) n[p.date.slice(0, 4)] = (n[p.date.slice(0, 4)] || 0) + 1; return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || '';
+}
+const title = () => `Photo book ${year()}`.trim(), fileName = end => title().toLowerCase().replace(/ /g, '-') + end;
+const store = (name, auto = false) => engine.saveDesign({ name, auto, size, set: cfg, design, pages });
+const safety = () => store('Automatic copy', true);   // kept before anything replaces the whole book
+const broke = e => notice('That did not work', `${e.message}. Your book was not changed.`);
+function dialog(title, body, ...buttons) {
+  const d = $('dlg'), r = el('div', 'row'), c = el('button', '', 'Cancel'); c.onclick = () => d.close();
+  r.append(c, ...buttons); d.replaceChildren(el('h2', '', title), body, r); if (!d.open) d.showModal(); return d;
+}
+function replaceAll(fn, text) { change(fn); cur = 0; sel = null; render(); go(0); if (!$('settings').hidden) drawSettings(); note = text; status('Saving…'); $('dlg').close(); }
+$('saveas').onclick = async () => {
+  try {
+    const list = (await engine.designs()).filter(d => !d.auto), f = el('form'), l = el('label', '', 'Name'), i = el('input'), b = el('button', 'main'), hint = el('p', 'info');
+    i.type = 'text'; i.maxLength = 80; i.required = true; i.value = design; l.append(i); f.append(l, hint); f.id = 'namer'; b.setAttribute('form', 'namer');
+    const same = () => list.find(d => d.name.toLowerCase() === i.value.trim().replace(/\s+/g, ' ').toLowerCase());
+    const show = () => { const s = same(); b.textContent = s ? 'Replace' : 'Save'; hint.textContent = s ? `Replaces the design saved ${when(s.saved)}. Type another name to keep both.` : 'Saves pages, texts, crops and settings.'; };
+    i.oninput = show; show();
+    f.onsubmit = async e => { e.preventDefault(); const name = i.value.trim().replace(/\s+/g, ' '); if (!name) return; try { await store(name); design = name; touch(); drawTray(); $('dlg').close(); note = `Design "${name}" saved`; status('Saving…'); } catch (e) { broke(e); } };
+    dialog('Save design', f, b); i.focus(); i.select();
+  } catch (e) { broke(e); }
+};
+async function openDesign(id) {
+  const d = await engine.loadDesign(id); await safety();
+  replaceAll(() => { pages = d.pages; size = d.size; cfg = { ...S.defaults, ...d.set }; design = d.auto ? d.design : d.name; }, `Loaded "${d.name}"`);
+}
+$('open').onclick = async () => {
+  try {
+    const list = await engine.designs(), box = el('div', 'designs');
+    if (!list.length) box.append(el('p', '', 'Nothing saved yet. Use "Save design" first.'));
+    for (const auto of [false, true]) {
+      const some = list.filter(d => d.auto === auto); if (!some.length) continue;
+      box.append(el('h3', '', auto ? 'Automatic copies, made before a load or reset' : 'Saved designs'));
+      for (const d of some) {
+        const r = el('div', 'design'), t = el('div', '', auto ? when(d.saved) : d.name), b = el('button', 'main', 'Load'), x = el('button', '', 'Delete');
+        t.append(el('small', '', `${auto ? '' : when(d.saved) + ' · '}${d.pages} pages · ${d.photos} photos · ${d.texts} text${d.texts === 1 ? '' : 's'}`));
+        b.onclick = () => openDesign(d.id).catch(broke);
+        x.onclick = async () => { if (x.textContent === 'Delete') { x.textContent = 'Really delete?'; return; } try { await engine.deleteDesign(d.id); $('open').onclick(); } catch (e) { broke(e); } };
+        r.append(t, b, x); box.append(r);
+      }
+    }
+    dialog('Load design', box);
+  } catch (e) { broke(e); }
+};
+$('reset').onclick = async () => {
+  try {
+    const saved = (await engine.designs()).find(d => !d.auto && d.name === design), box = el('div');
+    const choice = (title, text, fn) => { const b = el('button', 'choice', title); b.append(el('small', '', text)); b.onclick = () => fn().catch(broke); box.append(b); };
+    if (saved) choice(`Back to "${saved.name}"`, `Drops what you changed since you saved it, ${when(saved.saved)}.`, () => openDesign(saved.id));
+    choice('Start from scratch', 'All dated photos in order of creation, no texts, and the standard settings.', async () => { await safety(); replaceAll(fromScratch, 'Started from scratch'); });
+    box.append(el('p', 'info', 'Your current pages are kept as an automatic copy under "Load design". Undo works too.'));
+    dialog('Reset', box);
+  } catch (e) { broke(e); }
+};
+
+/* ---------- dialogs, export ---------- */
+function notice(title, body, ok = 'Close', fn) {
+  const d = $('dlg'); d.replaceChildren(el('h2', '', title)); d.append(typeof body === 'string' ? el('p', '', body) : body);
+  const r = el('div', 'row'), b = el('button', 'main', ok); b.onclick = () => { d.close(); fn?.(); }; r.append(b); d.append(r); if (!d.open) d.showModal();
+}
+function busy(title, text, v, max) { const d = $('dlg'); d.replaceChildren(el('h2', '', title), el('p', '', text)); const p = el('progress'); p.max = max || 1; p.value = v; d.append(p); if (!d.open) d.showModal(); }
+$('export').onclick = async () => {
+  clearTimeout(saveTimer); await save();
+  try {
+    if (!engine.files.size && !await refresh(true)) return;
+    const { blob, notes } = await makePdf((n, all) => busy('Making the PDF', `Page ${n} of ${all}. Keep this page open.`, n, all));
+    const b = el('div'); b.append(el('p', '', `${fileName('.pdf')} (${(blob.size / 1e6).toFixed(blob.size < 1e7 ? 1 : 0)} MB) is in your downloads folder.`));
+    if (notes.length) { b.append(el('p', '', 'Check these before printing:')); const u = el('ul'); notes.forEach(w => u.append(el('li', '', w))); b.append(u); }
+    const again = el('button', '', 'Save it again'); again.onclick = () => give(blob, fileName('.pdf')); b.append(again); notice('PDF ready', b); give(blob, fileName('.pdf'));
+  } catch (e) { notice('The PDF was not made', e.message); }
+};
+function give(blob, name) { const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e5); }
+$('help').onclick = () => { const u = el('ul'); ['Drag a photo from the left onto a page, or click it, to add it. The photos already there stay. If the page is full, the last ones move on to the next page.', 'Scroll over the pages to turn them. This also works while you are dragging a photo.', 'Drag inside a photo to move the crop. Hold Ctrl and scroll over it to zoom, or use the Zoom slider.', 'To reorder, drag a photo onto another: the middle swaps the two, the left or right edge inserts it there. Drop it on a page in the bottom strip to move it further away.', 'Every photo has a number, in order of when it was taken. Photos without a date come last. Type two numbers next to "Send photo" to move one to the place of the other.', 'Settings holds what applies to every page: picture size and position, photos per page, and how many days apart photos may be on one page. Pages grow and shrink within those limits as you move things.', 'Drag pages in the bottom strip to reorder them. Drag a photo back to the left to take it out.', 'Click the line under the photos to write your text. "Text size: all pages" changes every page; the page field next to it changes only that page. Empty it to follow the rest again.', 'The small shapes under the page are the layouts you can choose from.', '"Save design" keeps the whole book under a name, "Load design" brings it back, and "Reset" goes back to your saved design or starts from scratch.', 'Arrow keys turn pages, Delete removes the selected photo, Ctrl+Z undoes.', 'Everything is saved in this browser as you work. Some browsers clear this when you have not visited for a while, so keep a copy with "Book" → "Save as file". The file also moves the book to another computer.', 'Your photos stay on this computer. They are never uploaded and never changed.'].forEach(t => u.append(el('li', '', t))); const b = el('div'), l = el('button', '', 'Licences of the included software'); l.onclick = () => notice('Licences', el('div', 'licence', engine.text('licences'))); b.append(u, l); notice('How it works', b); };
+$('conf').onclick = () => toggleSettings();
+$('undo').onclick = () => step(past, future); $('redo').onclick = () => step(future, past);
+$('filter').onchange = () => { $('photos').scrollTop = 0; drawTray(); };
+$('rescan').onclick = () => refresh(true).catch(broke);
+addEventListener('keydown', e => {
+  if ($('dlg').open) return; const typing = /^(INPUT|SELECT)$/.test(e.target.tagName), k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'y')) { e.preventDefault(); document.activeElement?.blur(); (k === 'y' || e.shiftKey) ? step(future, past) : step(past, future); return; }
+  if (typing) return;
+  if (e.key === 'ArrowRight') { e.preventDefault(); turn(1); }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); turn(-1); }
+  if (e.key === 'Delete' || e.key === 'Backspace') removePhoto();
+  if (e.key === 'Escape') { sel = null; marks(); drawTools(); }
+});
+let rolled = 0, turnedAt = 0;                         // scrolling over the pages turns them, also while dragging a photo
+const turn = d => { const to = d > 0 ? spreadOf(cur)[1] + 1 : spreadOf(cur)[0] - 1; if (pages[to]) go(to); };
+document.querySelector('main').addEventListener('wheel', e => {
+  e.preventDefault(); if (e.ctrlKey || e.metaKey) return;
+  const d = (Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * (e.deltaMode ? 40 : 1), now = performance.now();
+  if (now - turnedAt < 120) return;                   // one turn per notch, and touchpads don't race ahead
+  rolled = Math.sign(d) === Math.sign(rolled) ? rolled + d : d;
+  if (Math.abs(rolled) >= 50) { turn(rolled); rolled = 0; turnedAt = now; }
+}, { passive: false });
+$('strip').addEventListener('wheel', e => { if (!e.deltaX) { $('strip').scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+new ResizeObserver(() => { if (pages && !drag && document.activeElement?.className !== 'cap') drawSpread(); }).observe($('spread'));
+
+/* ---------- the photo folder and the book ---------- */
+const choice = (box, name, text, fn) => { const b = el('button', 'choice', name); b.append(el('small', '', text)); b.onclick = async () => { try { await fn(); } catch (e) { broke(e); } }; box.append(b); };
+async function show() { S.photos = await engine.photos(); byId = Object.fromEntries(S.photos.map(p => [p.id, p])); }
+async function refresh(mayAsk) {                      // reads the folder from last time again, or asks for it
+  const again = await engine.again(mayAsk); if (again) return useFolder(again);
+  if (mayAsk) askFolder(); return false;
+}
+function askFolder() {
+  const b = el('div'); b.append(el('p', '', 'Choose the folder with the photos of this book. They stay on this computer.'));
+  choice(b, 'Choose photo folder', 'Folders inside it are included.', chooseFolder); dialog('Where are your photos?', b);
+}
+async function chooseFolder() { const f = await engine.pick(); if (f) await useFolder(f); else if (!S.photos.length) welcome(); }
+async function useFolder({ dir, read }) {
+  busy('Looking for photos', 'This can take a moment.', 0);
+  const used = new Set(pages.flatMap(filled).map(s => s.id)), found = await engine.identify(await read(), used);
+  if (!found.length) { notice('No photos here', 'This folder has no JPG, PNG, WebP or HEIC photos.', 'Choose another folder', askFolder); return false; }
+  if (used.size && !found.some(f => used.has(f.id))) {
+    const b = el('div'); b.append(el('p', '', 'None of the photos in your book are in this folder.')); choice(b, 'Choose another folder', 'Keeps your book.', chooseFolder); choice(b, 'Start a new book', 'Begin again with other photos.', askNew); dialog('These are other photos', b); return false;
+  }
+  const failed = await engine.use(dir, found, (n, all) => busy('Reading your photos', `${n} of ${all}. This is only needed the first time.`, n, all));
+  await show(); if (!pages.length && !rev) { fromScratch(); touch(); } $('dlg').close(); render();
+  if (failed.length) { const u = el('ul'); failed.forEach(f => u.append(el('li', '', f))); notice('Some photos could not be read', u); return false; }
+  return true;
+}
+function welcome() {
+  const b = el('div'); b.append(el('p', '', 'Choose a folder with your photos. They are sorted by date and laid out on pages, which you can then change, describe and save as a PDF for printing.'), el('p', '', 'Your photos stay on this computer. Nothing is uploaded.'));
+  choice(b, 'Choose photo folder', 'Folders inside it are included.', chooseFolder); choice(b, 'Open a book file', 'Continue a book that was saved as a file.', openFile);
+  const d = $('dlg'); d.replaceChildren(el('h2', '', 'Make a photo book'), b); if (!d.open) d.showModal();
+}
+$('dlg').addEventListener('close', () => { if (S && !S.photos.length && !pages.length) setTimeout(() => $('dlg').open || welcome()); });
+async function saveFile() { give(await engine.toFile({ size, set: cfg, design, pages }), fileName('.json')); $('dlg').close(); note = 'Book saved as a file'; status(dirty ? 'Saving…' : 'Saved'); }
+function openFile() {
+  const i = el('input'); i.type = 'file'; i.accept = '.json,application/json'; i.click();
+  i.onchange = async () => { try { await useFile(i.files[0]); } catch (e) { broke(e); } };
+}
+async function useFile(file) {
+  const b = await engine.fromFile(file); if (pages.length) await safety();
+  replaceAll(() => { pages = b.pages; size = b.size; cfg = b.set; design = b.design; }, 'Book opened');
+  if (pages.some(p => filled(p).some(s => !byId[s.id]))) askFolder();
+}
+function askNew() {
+  const b = el('div'); b.append(el('p', '', 'This removes the current book and its saved designs from this browser. Your photos are not touched.'));
+  choice(b, 'Save the current book as a file first', 'You can open it again later.', saveFile);
+  choice(b, 'Remove it and start a new book', 'This cannot be undone.', async () => { clearTimeout(saveTimer); blocked = true; dirty = false; while (saving) await new Promise(r => setTimeout(r, 50)); await engine.clear(); location.reload(); }); dialog('Start a new book?', b);
+}
+$('book').onclick = () => {
+  const b = el('div'); choice(b, 'Save as file', 'A copy of pages, texts, settings and designs, without the photos. Good as a backup and for another computer.', saveFile);
+  choice(b, 'Open a book file', 'Your current pages are kept as an automatic copy under "Load design".', openFile);
+  choice(b, 'Choose the photo folder', 'If your photos have moved, or to finish a book from another computer.', chooseFolder); choice(b, 'Start a new book', 'With other photos.', askNew); dialog('Book', b);
+};
+async function load() {
+  const { book } = await engine.start(); S = { ...LAYOUT, photos: [] }; byId = {}; pages = book.pages; size = book.size || S.caption.size; cfg = { ...S.defaults, ...book.set }; design = book.design || ''; rev = book.rev;
+  await show(); status(rev ? 'Saved' : ''); render();
+  if (!S.photos.length) return pages.length ? askFolder() : welcome();
+  if (!pages.length && !rev) { fromScratch(); touch(); render(); }
+  await refresh(false);
+}
+const able = window.OffscreenCanvas && window.CompressionStream && window.indexedDB && crypto.subtle;
+if (!able) notice('This browser is too old', 'Please use a current version of Chrome, Edge, Firefox or Safari on a computer.');
+else load().catch(e => notice('The editor could not start', `${e.message}. Private windows may not allow storage; try a normal window.`));
+</script>
+</body>
+</html>
