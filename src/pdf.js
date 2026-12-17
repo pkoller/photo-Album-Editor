@@ -38,7 +38,7 @@ const pdf = {
     return new Blob(parts, { type: 'application/pdf' });
   },
 };
-async function makePdf(progress) {                    // the same sums as in the desktop version's export
+async function makePdf(progress, ask) {                    // the same sums as in the desktop version's export
   const light = pdf.font(engine.fontBytes, 'Roboto-Light', 60), bold = pdf.font(engine.boldBytes, 'Roboto-Bold', 140), C = S.caption, notes = [], out = pages.map(() => ({ pics: [], texts: [] })); let done = 0;
   const note = (i, t) => notes.push([i, `Page ${i + 1}: ${t}`]);
   await Promise.all(pages.map(async (pg, i) => {
@@ -60,7 +60,8 @@ async function makePdf(progress) {                    // the same sums as in the
     if (good.length) { const w = good.reduce((a, [g]) => a + font.width(g), 0) * fs / 1000; if (w > most) note(i, 'the text is too long for one line'); out[i].texts.push({ font, glyphs: good, size: fs, x: x(w), y }); }
   }
   const pics = out.flatMap((p, i) => p.pics.map(x => [x, i])), total = pics.reduce((a, [x]) => a + x.jpeg.size, 0), room = LAYOUT.maxPdf - 1e6 - 2000 * pages.length; let full = 0;  // room: without fonts and texts
-  if (total > room) {
+  const less = total > room && await ask(total); if (less === null) return null;  // true: make it fit, false: full quality, null: cancelled
+  if (less) {
     full = total; done = 0;
     await Promise.all(pics.map(async ([x, i]) => {    // every photo gives up the same share
       const r = await engine.run({ job: 'shrink', jpeg: x.jpeg, max: Math.floor(x.jpeg.size * room / total) }), was = Math.min(x.dpi, 300), now = was * r.scale;

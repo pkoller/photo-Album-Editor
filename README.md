@@ -17,7 +17,7 @@ Your book is stored in the browser. Browsers may clear that, so now and then use
 
 ## Pages
 
-Landscape pages of 297 × 210 mm (842 × 595 points) with 1 to 4 photos each. Pictures are saved at up to 300 dpi in sRGB. The PDF stays under 300 MB: if it would be larger, its photos are compressed just enough to fit (`maxPdf` in `src/layout.js`).
+Landscape pages of 297 × 210 mm (842 × 595 points) with 1 to 4 photos each. Pictures are saved at up to 300 dpi in sRGB. If the PDF would be larger than 300 MB (`maxPdf` in `src/layout.js`), the export asks whether to compress the photos just enough to fit or to keep full quality.
 
 The top left of each double page shows the month of its photos, in the language of the browser. It can be changed on the page or turned off in Settings.
 
