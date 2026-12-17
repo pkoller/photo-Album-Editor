@@ -64,10 +64,10 @@ const engine = (() => {
   /* ---------- the photo folder ---------- */
   const files = new Map(), blobs = { thumb: new Map(), preview: new Map() }, urls = {}; let folder = null;
   const base = p => p.slice(p.lastIndexOf('/') + 1).normalize('NFC');
-  async function walk(dir, path = '') {
-    const out = []; for await (const [name, h] of dir.entries()) {
-      if (name.startsWith('.')) continue;
-      if (h.kind === 'directory') out.push(...await walk(h, path + name + '/')); else if (EXT.test(name)) out.push({ rel: path + name, file: await h.getFile() });
+  async function walk(dir, path = '', out = Object.assign([], { failed: [] })) {  // one photo or subfolder that cannot be opened does not stop the rest
+    for await (const [name, h] of dir.entries()) {
+      if (name.startsWith('.') || h.kind !== 'directory' && !EXT.test(name)) continue;
+      try { if (h.kind === 'directory') await walk(h, path + name + '/', out); else out.push({ rel: path + name, file: await h.getFile() }); } catch { out.failed.push(path + name); }
     } return out;
   }
   async function pick() {                             // must follow a click; null if the person cancels

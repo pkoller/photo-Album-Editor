@@ -764,6 +764,7 @@ function busy(title, text, v, max) { const d = $('dlg'); d.replaceChildren(el('h
 $('export').onclick = async () => {
   clearTimeout(saveTimer); await save();
   try {
+    const [one] = engine.files.values(); if (one) await one.slice(0, 1).arrayBuffer().catch(() => engine.files.clear());  // the folder may be gone by now
     if (!engine.files.size && !await refresh(true)) return;
     const { blob, notes } = await makePdf((n, all) => busy('Making the PDF', `Page ${n} of ${all}. Keep this page open.`, n, all));
     const b = el('div'); b.append(el('p', '', `${fileName('.pdf')} (${(blob.size / 1e6).toFixed(blob.size < 1e7 ? 1 : 0)} MB) is in your downloads folder.`));
@@ -806,22 +807,25 @@ async function refresh(mayAsk) {                      // reads the folder from l
   const again = await engine.again(mayAsk); if (again) return useFolder(again);
   if (mayAsk) askFolder(); return false;
 }
-function askFolder() {
-  const b = el('div'); b.append(el('p', '', 'Choose the folder with the photos of this book. They stay on this computer.'));
-  choice(b, 'Choose photo folder', 'Folders inside it are included.', chooseFolder); dialog('Where are your photos?', b);
+function askFolder(gone) {                            // gone = name of the folder that is no longer there
+  const b = el('div'); if (gone) b.append(el('p', '', `The folder "${gone}" is no longer where it was. It may have been moved, renamed or deleted, or its drive is not connected. Your book is still here.`));
+  b.append(el('p', '', 'Choose the folder with the photos of this book. They stay on this computer.'));
+  choice(b, 'Choose photo folder', 'Folders inside it are included.', chooseFolder); dialog(gone ? 'Photo folder not found' : 'Where are your photos?', b);
 }
 async function chooseFolder() { const f = await engine.pick(); if (f) await useFolder(f); else if (!S.photos.length) welcome(); }
 async function useFolder({ dir, read }) {
   busy('Looking for photos', 'This can take a moment.', 0);
-  const used = new Set(pages.flatMap(filled).map(s => s.id)), found = await engine.identify(await read(), used);
-  if (!found.length) { notice('No photos here', 'This folder has no JPG, PNG, WebP or HEIC photos.', 'Choose another folder', askFolder); return false; }
+  const used = new Set(pages.flatMap(filled).map(s => s.id));
+  const all = await read().catch(e => { if (dir && e.name === 'NotFoundError') return null; throw e; }); if (!all) { askFolder(dir.name); return false; }
+  const lost = all.failed || [], found = await engine.identify(all, used);
+  if (!found.length) { notice('No photos here', lost.length ? 'The photos in this folder could not be opened.' : 'This folder has no JPG, PNG, WebP or HEIC photos.', 'Choose another folder', () => askFolder()); return false; }
   if (used.size && !found.some(f => used.has(f.id))) {
     const b = el('div'); b.append(el('p', '', 'None of the photos in your book are in this folder.')); choice(b, 'Choose another folder', 'Keeps your book.', chooseFolder); choice(b, 'Start a new book', 'Begin again with other photos.', askNew); dialog('These are other photos', b); return false;
   }
   const old = byId, failed = await engine.use(dir, found, (n, all) => busy('Reading your photos', `${n} of ${all}. This is only needed the first time.`, n, all));
   await show(); if (!pages.length && !rev) { fromScratch(); touch(); } $('dlg').close(); render();
   const fresh = Object.keys(old).length && pages.length ? missing().filter(p => !old[p.id]) : [], offer = () => fresh.length && offerNew(fresh);
-  if (failed.length) { const u = el('ul'); failed.forEach(f => u.append(el('li', '', f))); notice('Some photos could not be read', u, 'Close', offer); return false; }
+  failed.push(...lost); if (failed.length) { const b = el('div'), u = el('ul'); failed.forEach(f => u.append(el('li', '', f))); b.append(u); if (lost.length) b.append(el('p', 'info', 'If they are still being copied or synced, press Refresh when that is finished.')); notice('Some photos could not be read', b, 'Close', offer); return false; }
   if (fresh.length) { offer(); return false; } return true;
 }
 function welcome() {
