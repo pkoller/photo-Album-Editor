@@ -48,7 +48,7 @@ async function makePdf(progress) {                    // the same sums as in the
       const box = boxes[n], job = { job: 'cut', s: { ...s }, w: box[2] - box[0], h: box[3] - box[1] }; let r;
       try { if (!engine.files.get(p.id)) throw 0; r = await engine.run({ ...job, file: engine.files.get(p.id) }); }
       catch { note(i, `${p.file} could not be opened, so its small copy is used`); const b = engine.small(p.id); r = await engine.run({ ...job, file: new File([b], 'small.jpg') }); }
-      if (r.dpi < 150) note(i, `${p.file} prints at only ${Math.round(r.dpi)} dpi`); const [a, b] = r.free, x = box[0] + a * s.fx, y = box[1] + b * s.fy; return { ...r, box: [x, y, box[2] - a + a * s.fx, box[3] - b + b * s.fy] };
+      if (r.dpi < 150) note(i, `${p.file} prints at only ${Math.round(r.dpi)} dpi`); const [a, b] = r.free, x = box[0] + a * s.fx, y = box[1] + b * s.fy; return { ...r, name: p.file, box: [x, y, box[2] - a + a * s.fx, box[3] - b + b * s.fy] };
     }))).filter(Boolean);
     write(light, i, pg.c, pg.fs || size, C.baseline, w => C.cx + shift(i) - w / 2, textWidth(i));
     if (hasMonth(i)) write(bold, i, monthOf(i), size, monthAt().y, () => monthAt().x, S.page[0] - 2 * monthAt().x);
@@ -59,5 +59,16 @@ async function makePdf(progress) {                    // the same sums as in the
     if (lost.length) note(i, `the font has no ${lost.join(' ')}`);
     if (good.length) { const w = good.reduce((a, [g]) => a + font.width(g), 0) * fs / 1000; if (w > most) note(i, 'the text is too long for one line'); out[i].texts.push({ font, glyphs: good, size: fs, x: x(w), y }); }
   }
-  return { blob: await pdf.build(out, title(), [light, bold], S.page), notes: notes.sort((a, b) => a[0] - b[0]).map(n => n[1]) };
+  const pics = out.flatMap((p, i) => p.pics.map(x => [x, i])), total = pics.reduce((a, [x]) => a + x.jpeg.size, 0), room = LAYOUT.maxPdf - 1e6 - 2000 * pages.length; let full = 0;  // room: without fonts and texts
+  if (total > room) {
+    full = total; done = 0;
+    await Promise.all(pics.map(async ([x, i]) => {    // every photo gives up the same share
+      const r = await engine.run({ job: 'shrink', jpeg: x.jpeg, max: Math.floor(x.jpeg.size * room / total) }), was = Math.min(x.dpi, 300), now = was * r.scale;
+      Object.assign(x, { jpeg: r.jpeg, w: r.w, h: r.h }); if (was >= 150 && now < 150) note(i, `${x.name} prints at only ${Math.round(now)} dpi, to keep the file small enough`);
+      progress(++done, pics.length, true);
+    }));
+  }
+  const blob = await pdf.build(out, title(), [light, bold], S.page);
+  try { for (let i = 0; i < blob.size; i += 2e7) await blob.slice(i, i + 2e7).arrayBuffer(); } catch { throw Error('The browser ran out of memory. Reload the page and export again. Your book is saved.'); }  // better than a broken download
+  return { full, blob, notes: notes.sort((a, b) => a[0] - b[0]).map(n => n[1]) };
 }
