@@ -59,17 +59,21 @@ async function makePdf(progress, ask) {                    // the same sums as i
     if (lost.length) note(i, `the font has no ${lost.join(' ')}`);
     if (good.length) { const w = good.reduce((a, [g]) => a + font.width(g), 0) * fs / 1000; if (w > most) note(i, 'the text is too long for one line'); out[i].texts.push({ font, glyphs: good, size: fs, x: x(w), y }); }
   }
-  const pics = out.flatMap((p, i) => p.pics.map(x => [x, i])), total = pics.reduce((a, [x]) => a + x.jpeg.size, 0), room = LAYOUT.maxPdf - 1e6 - 2000 * pages.length; let full = 0;  // room: without fonts and texts
-  const less = total > room && await ask(total); if (less === null) return null;  // true: make it fit, false: full quality, null: cancelled
-  if (less) {
-    full = total; done = 0;
+  const pics = out.flatMap((p, i) => p.pics.map(x => [x, i])), photos = pics.reduce((a, [x]) => a + x.jpeg.size, 0), extra = 1e6 + 2000 * pages.length;  // extra: fonts and texts
+  const goal = await ask(photos + extra, extra + 2e4 * pics.length); if (goal === null) return null;  // bytes to stay under, false: full quality, null: cancelled
+  let less = null;
+  if (goal && photos + extra > goal) {
+    const room = goal - extra; done = 0; less = { goal, quality: [], fewer: 0, was: Infinity, now: Infinity };
     await Promise.all(pics.map(async ([x, i]) => {    // every photo gives up the same share
-      const r = await engine.run({ job: 'shrink', jpeg: x.jpeg, max: Math.floor(x.jpeg.size * room / total) }), was = Math.min(x.dpi, 300), now = was * r.scale;
+      const r = await engine.run({ job: 'shrink', jpeg: x.jpeg, max: Math.floor(x.jpeg.size * room / photos) }), was = Math.min(x.dpi, 300), now = was * r.scale;
       Object.assign(x, { jpeg: r.jpeg, w: r.w, h: r.h }); if (was >= 150 && now < 150) note(i, `${x.name} prints at only ${Math.round(now)} dpi, to keep the file small enough`);
-      progress(++done, pics.length, true);
+      less.quality.push(r.quality); if (r.scale < 1) less.fewer++; less.was = Math.min(less.was, was); less.now = Math.min(less.now, now);
+      progress(++done, pics.length, goal);
     }));
+    less.photos = pics.length;
   }
   const blob = await pdf.build(out, title(), [light, bold], S.page);
+  if (less) less.full = blob.size - pics.reduce((a, [x]) => a + x.jpeg.size, 0) + photos;  // the same file with the photos at full quality
   try { for (let i = 0; i < blob.size; i += 2e7) await blob.slice(i, i + 2e7).arrayBuffer(); } catch { throw Error('The browser ran out of memory. Reload the page and export again. Your book is saved.'); }  // better than a broken download
-  return { full, blob, notes: notes.sort((a, b) => a[0] - b[0]).map(n => n[1]) };
+  return { less, goal, blob, notes: notes.sort((a, b) => a[0] - b[0]).map(n => n[1]) };
 }
