@@ -769,10 +769,12 @@ const askSize = (total, least) => new Promise(ok => {  // how large the PDF may 
   l.append(el('span', '', 'Size goal: '), e, el('span', '', ' MB')); b.append(l);
   const go = async () => {
     const n = e.valueAsNumber; if (!(n >= low)) { e.value = low; e.focus(); return; }
-    try { localStorage.setItem(goalKey, n); } catch { } answer = n * 1e6; d.close();
+    try { localStorage.setItem(goalKey, n); } catch { } answer = { goal: n * 1e6, split }; d.close();
   };
+  let split = false;
   e.addEventListener('keydown', k => { if (k.key === 'Enter') { k.preventDefault(); go(); } });
-  choice(b, 'Make it fit the goal', `The photos are compressed just enough to stay under the goal. The smallest possible goal is ${low} MB.`, go);
+  choice(b, 'Make it fit the goal', `The photos are compressed just enough to stay under the goal. The smallest possible goal is ${low} MB.`, () => { split = false; return go(); });
+  choice(b, 'Split into several PDFs', 'Each PDF stays under the goal, with the photos at full quality. Double pages stay together.', () => { split = true; return go(); });
   choice(b, 'Full quality', 'The photos are not compressed any further.', async () => { answer = false; d.close(); });
   dialog('How large may the PDF be?', b); d.addEventListener('close', () => ok(answer), { once: true });
 });
@@ -793,11 +795,20 @@ $('export').onclick = async () => {
     const [one] = engine.files.values(); if (one) await one.slice(0, 1).arrayBuffer().catch(() => engine.files.clear());  // the folder may be gone by now
     if (!engine.files.size && !await refresh(true)) return;
     const made = await makePdf((n, all, goal) => busy(goal ? 'Making the PDF smaller' : 'Making the PDF', `${goal ? `The photos are being compressed to stay under ${goal / 1e6} MB. Photo` : 'Page'} ${n} of ${all}. Keep this page open.`, n, all), askSize);
-    if (!made) return; const { blob, notes, less, goal } = made, b = el('div'); b.append(el('p', '', `${fileName('.pdf')} (${MB(blob.size)}) is in your downloads folder.`));
-    if (goal && !less) b.append(el('p', '', `It is already under your goal of ${goal / 1e6} MB, so nothing was compressed.`));
+    if (!made) return; const { files, notes, less, goal, split } = made, b = el('div'), k = files.length;
+    files.forEach((f, n) => f.name = fileName(k > 1 ? `-part-${n + 1}-of-${k}.pdf` : '.pdf')); const blob = files[0].blob;
+    if (k > 1) {
+      b.append(el('p', '', `The book is split into ${k} PDFs, each under ${goal / 1e6} MB, with the photos at full quality. They are in your downloads folder:`));
+      const u = el('ul'); files.forEach(f => u.append(el('li', '', `${f.name}: ${f.from === f.to ? `page ${f.from}` : `pages ${f.from} to ${f.to}`}, ${MB(f.blob.size)}`))); b.append(u);
+      const big = files.filter(f => f.blob.size > goal); if (big.length) b.append(el('p', '', `${big.map(f => f.name).join(', ')} ${big.length > 1 ? 'are' : 'is'} still over ${goal / 1e6} MB, because a double page alone is that large. Choose a larger goal, or put fewer photos on it.`));
+      b.append(el('p', 'info', 'If your browser asks whether this page may download several files, allow it, or use the buttons below.'));
+    } else b.append(el('p', '', `${files[0].name} (${MB(blob.size)}) is in your downloads folder.`));
+    if (goal && !less && k === 1) b.append(el('p', '', `It is already under your goal of ${goal / 1e6} MB, so ${split ? 'it did not need to be split' : 'nothing was compressed'}.`));
     if (less) { lossReport(less, blob.size).forEach(t => b.append(el('p', '', t))); if (blob.size > goal) b.append(el('p', '', `This is still over ${goal / 1e6} MB. Choose a larger goal, use fewer photos, or make two books.`)); }
     if (notes.length) { b.append(el('p', '', 'Check these before printing:')); const u = el('ul'); notes.forEach(w => u.append(el('li', '', w))); b.append(u); }
-    const again = el('button', '', 'Save it again'); again.onclick = () => give(blob, fileName('.pdf')); b.append(again); notice('PDF ready', b); give(blob, fileName('.pdf'));
+    const r = el('div', 'row'); r.style.justifyContent = 'flex-start'; r.style.flexWrap = 'wrap';
+    files.forEach((f, n) => { const again = el('button', '', k > 1 ? `Save part ${n + 1} again` : 'Save it again'); again.onclick = () => give(f.blob, f.name); r.append(again); }); b.append(r);
+    notice(k > 1 ? 'PDFs ready' : 'PDF ready', b); files.forEach((f, n) => setTimeout(() => give(f.blob, f.name), n * 400));
   } catch (e) { notice('The PDF was not made', e.message); }
 };
 function give(blob, name) { const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e5); }
