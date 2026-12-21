@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2QkzyUVMJhD+MvVvbQf1Clq0jDAPOfGRXQ1BJP80SVQ=' blob: 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2z7NoadxDZM2jhyMNAYPzRY2iGyZT5lc8ZZU+CSiIgQ=' blob: 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Photo book</title>
@@ -1352,7 +1352,7 @@ const jobs = {
       const [c, g] = canvas(Math.max(1, Math.round(im.width * scale)), Math.max(1, Math.round(im.height * scale))); g.drawImage(im, 0, 0, c.width, c.height);
       let best = await jpeg(c, .7), lo = 70, hi = 95; if (best.size > max && scale > .1) continue;
       while (hi - lo > 1) { const q = lo + hi >> 1, b = await jpeg(c, q / 100); if (b.size <= max) { best = b; lo = q; } else hi = q; }
-      im.close?.(); return { jpeg: best, w: c.width, h: c.height, scale };
+      im.close?.(); return { jpeg: best, w: c.width, h: c.height, scale, quality: lo };
     }
   },
 };
@@ -1553,19 +1553,35 @@ async function makePdf(progress, ask) {                    // the same sums as i
     if (lost.length) note(i, `the font has no ${lost.join(' ')}`);
     if (good.length) { const w = good.reduce((a, [g]) => a + font.width(g), 0) * fs / 1000; if (w > most) note(i, 'the text is too long for one line'); out[i].texts.push({ font, glyphs: good, size: fs, x: x(w), y }); }
   }
-  const pics = out.flatMap((p, i) => p.pics.map(x => [x, i])), total = pics.reduce((a, [x]) => a + x.jpeg.size, 0), room = LAYOUT.maxPdf - 1e6 - 2000 * pages.length; let full = 0;  // room: without fonts and texts
-  const less = total > room && await ask(total); if (less === null) return null;  // true: make it fit, false: full quality, null: cancelled
-  if (less) {
-    full = total; done = 0;
+  const pics = out.flatMap((p, i) => p.pics.map(x => [x, i])), photos = pics.reduce((a, [x]) => a + x.jpeg.size, 0), extra = 1e6 + 2000 * pages.length;  // extra: fonts and texts
+  const want = await ask(photos + extra, extra + 2e4 * pics.length); if (want === null) return null;  // { goal: bytes to stay under, split }, false: full quality, null: cancelled
+  const goal = want && want.goal, split = want && want.split; let less = null;
+  if (goal && !split && photos + extra > goal) {
+    const room = goal - extra; done = 0; less = { goal, quality: [], fewer: 0, was: Infinity, now: Infinity };
     await Promise.all(pics.map(async ([x, i]) => {    // every photo gives up the same share
-      const r = await engine.run({ job: 'shrink', jpeg: x.jpeg, max: Math.floor(x.jpeg.size * room / total) }), was = Math.min(x.dpi, 300), now = was * r.scale;
+      const r = await engine.run({ job: 'shrink', jpeg: x.jpeg, max: Math.floor(x.jpeg.size * room / photos) }), was = Math.min(x.dpi, 300), now = was * r.scale;
       Object.assign(x, { jpeg: r.jpeg, w: r.w, h: r.h }); if (was >= 150 && now < 150) note(i, `${x.name} prints at only ${Math.round(now)} dpi, to keep the file small enough`);
-      progress(++done, pics.length, true);
+      less.quality.push(r.quality); if (r.scale < 1) less.fewer++; less.was = Math.min(less.was, was); less.now = Math.min(less.now, now);
+      progress(++done, pics.length, goal);
     }));
+    less.photos = pics.length;
   }
-  const blob = await pdf.build(out, title(), [light, bold], S.page);
-  try { for (let i = 0; i < blob.size; i += 2e7) await blob.slice(i, i + 2e7).arrayBuffer(); } catch { throw Error('The browser ran out of memory. Reload the page and export again. Your book is saved.'); }  // better than a broken download
-  return { full, blob, notes: notes.sort((a, b) => a[0] - b[0]).map(n => n[1]) };
+  let groups = [out.map((_, i) => i)];
+  if (split && photos + extra > goal) {              // whole double pages, as many as fit under the goal; page 1 stands alone
+    const units = out.length ? [[0]] : [], room = goal - 1e6, cost = i => out[i].pics.reduce((a, x) => a + x.jpeg.size, 0) + 2000; let now = [], size = 0;
+    for (let i = 1; i < out.length; i += 2) units.push(i + 1 < out.length ? [i, i + 1] : [i]);
+    groups = [];
+    for (const u of units) { const c = u.reduce((a, i) => a + cost(i), 0); if (now.length && size + c > room) { groups.push(now); now = []; size = 0; } now.push(...u); size += c; }
+    if (now.length) groups.push(now);
+  }
+  const files = [];
+  for (const [n, g] of groups.entries()) {
+    const blob = await pdf.build(g.map(i => out[i]), groups.length > 1 ? `${title()}, part ${n + 1} of ${groups.length}` : title(), [light, bold], S.page);
+    try { for (let i = 0; i < blob.size; i += 2e7) await blob.slice(i, i + 2e7).arrayBuffer(); } catch { throw Error('The browser ran out of memory. Reload the page and export again. Your book is saved.'); }  // better than a broken download
+    files.push({ blob, from: g[0] + 1, to: g[g.length - 1] + 1 });
+  }
+  if (less) less.full = files[0].blob.size - pics.reduce((a, [x]) => a + x.jpeg.size, 0) + photos;  // the same file with the photos at full quality
+  return { less, goal, split, files, notes: notes.sort((a, b) => a[0] - b[0]).map(n => n[1]) };
 }
 // Photo book editor. Everything runs in this page; photos never leave the computer.
 const $ = id => document.getElementById(id);
@@ -2154,22 +2170,54 @@ function notice(title, body, ok = 'Close', fn) {
   const r = el('div', 'row'), b = el('button', 'main', ok); b.onclick = () => { d.close(); fn?.(); }; r.append(b); d.append(r); if (!d.open) d.showModal();
 }
 function busy(title, text, v, max) { const d = $('dlg'); d.replaceChildren(el('h2', '', title), el('p', '', text)); const p = el('progress'); p.max = max || 1; p.value = v; d.append(p); if (!d.open) d.showModal(); }
-const askSize = total => new Promise(ok => {           // the PDF would be larger than many print shops accept
-  const b = el('div'), d = $('dlg'), most = LAYOUT.maxPdf / 1e6; let answer = null; b.append(el('p', '', `At full quality this PDF is about ${(total / 1e6).toFixed(0)} MB. Some print shops only accept files up to ${most} MB.`));
-  choice(b, `Keep it under ${most} MB`, 'The photos are compressed just enough to fit.', async () => { answer = true; d.close(); });
+const goalKey = 'pdf-goal-mb', lastGoal = () => { try { return +localStorage.getItem(goalKey) || LAYOUT.maxPdf / 1e6; } catch { return LAYOUT.maxPdf / 1e6; } };
+const askSize = (total, least) => new Promise(ok => {  // how large the PDF may be: a goal in MB, or full quality
+  const b = el('div'), d = $('dlg'), low = Math.ceil(least / 1e6), mb = Math.round(total / 1e6); let answer = null;
+  b.append(el('p', '', `At full quality this PDF is about ${mb} MB. Some print shops only accept files up to ${LAYOUT.maxPdf / 1e6} MB.`));
+  const l = el('label'), e = el('input', 'nrin'); e.type = 'number'; e.min = low; e.step = 1; e.value = Math.max(low, lastGoal()); e.style.width = '80px'; e.setAttribute('aria-label', 'Size goal in MB');
+  l.append(el('span', '', 'Size goal: '), e, el('span', '', ' MB')); b.append(l);
+  const go = async () => {
+    const n = e.valueAsNumber; if (!(n >= low)) { e.value = low; e.focus(); return; }
+    try { localStorage.setItem(goalKey, n); } catch { } answer = { goal: n * 1e6, split }; d.close();
+  };
+  let split = false;
+  e.addEventListener('keydown', k => { if (k.key === 'Enter') { k.preventDefault(); go(); } });
+  choice(b, 'Make it fit the goal', `The photos are compressed just enough to stay under the goal. The smallest possible goal is ${low} MB.`, () => { split = false; return go(); });
+  choice(b, 'Split into several PDFs', 'Each PDF stays under the goal, with the photos at full quality. Double pages stay together.', () => { split = true; return go(); });
   choice(b, 'Full quality', 'The photos are not compressed any further.', async () => { answer = false; d.close(); });
   dialog('How large may the PDF be?', b); d.addEventListener('close', () => ok(answer), { once: true });
 });
+const MB = n => (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + ' MB';
+function lossReport(less, size) {                      // how much smaller the PDF got, and what that cost the photos
+  const q = less.quality, avg = Math.round(q.reduce((a, x) => a + x, 0) / q.length), low = Math.min(...q), out = [];
+  out.push(`At full quality it would be ${MB(less.full)}. It is now ${MB(size)}: ${Math.round((1 - size / less.full) * 100)}% smaller (${(less.full / size).toFixed(1)} times).`);
+  out.push(`Quality: the photos are now saved at JPEG quality ${avg} on average (lowest ${low}) instead of 95${less.fewer ? `, and ${less.fewer} of ${less.photos} photos also have fewer pixels: the least sharp one now prints at ${Math.round(less.now)} dpi instead of ${Math.round(less.was)}` : ', with all their pixels kept'}.`);
+  const level = !less.fewer && avg >= 88 ? 'Very small: you will hardly see a difference in print.'
+    : low >= 75 && (!less.fewer || less.now >= 200) ? 'Small: you may see it only when you look very closely.'
+    : 'Noticeable: fine details are softer. Choose a larger goal if your print shop allows it.';
+  out.push(`Quality loss: ${level}`);
+  return out;
+}
 $('export').onclick = async () => {
   clearTimeout(saveTimer); await save();
   try {
     const [one] = engine.files.values(); if (one) await one.slice(0, 1).arrayBuffer().catch(() => engine.files.clear());  // the folder may be gone by now
     if (!engine.files.size && !await refresh(true)) return;
-    const most = LAYOUT.maxPdf / 1e6, made = await makePdf((n, all, less) => busy(less ? 'Making the PDF smaller' : 'Making the PDF', `${less ? `The photos are being compressed to stay under ${most} MB. Photo` : 'Page'} ${n} of ${all}. Keep this page open.`, n, all), askSize);
-    if (!made) return; const { blob, notes, full } = made, b = el('div'); b.append(el('p', '', `${fileName('.pdf')} (${(blob.size / 1e6).toFixed(blob.size < 1e7 ? 1 : 0)} MB) is in your downloads folder.`));
-    if (full) b.append(el('p', '', blob.size > LAYOUT.maxPdf ? `This is still over ${most} MB. Use fewer photos, or make two books.` : `At full quality it would be ${(full / 1e6).toFixed(0)} MB, so the photos were compressed to stay under ${most} MB.`));
+    const made = await makePdf((n, all, goal) => busy(goal ? 'Making the PDF smaller' : 'Making the PDF', `${goal ? `The photos are being compressed to stay under ${goal / 1e6} MB. Photo` : 'Page'} ${n} of ${all}. Keep this page open.`, n, all), askSize);
+    if (!made) return; const { files, notes, less, goal, split } = made, b = el('div'), k = files.length;
+    files.forEach((f, n) => f.name = fileName(k > 1 ? `-part-${n + 1}-of-${k}.pdf` : '.pdf')); const blob = files[0].blob;
+    if (k > 1) {
+      b.append(el('p', '', `The book is split into ${k} PDFs, each under ${goal / 1e6} MB, with the photos at full quality. They are in your downloads folder:`));
+      const u = el('ul'); files.forEach(f => u.append(el('li', '', `${f.name}: ${f.from === f.to ? `page ${f.from}` : `pages ${f.from} to ${f.to}`}, ${MB(f.blob.size)}`))); b.append(u);
+      const big = files.filter(f => f.blob.size > goal); if (big.length) b.append(el('p', '', `${big.map(f => f.name).join(', ')} ${big.length > 1 ? 'are' : 'is'} still over ${goal / 1e6} MB, because a double page alone is that large. Choose a larger goal, or put fewer photos on it.`));
+      b.append(el('p', 'info', 'If your browser asks whether this page may download several files, allow it, or use the buttons below.'));
+    } else b.append(el('p', '', `${files[0].name} (${MB(blob.size)}) is in your downloads folder.`));
+    if (goal && !less && k === 1) b.append(el('p', '', `It is already under your goal of ${goal / 1e6} MB, so ${split ? 'it did not need to be split' : 'nothing was compressed'}.`));
+    if (less) { lossReport(less, blob.size).forEach(t => b.append(el('p', '', t))); if (blob.size > goal) b.append(el('p', '', `This is still over ${goal / 1e6} MB. Choose a larger goal, use fewer photos, or make two books.`)); }
     if (notes.length) { b.append(el('p', '', 'Check these before printing:')); const u = el('ul'); notes.forEach(w => u.append(el('li', '', w))); b.append(u); }
-    const again = el('button', '', 'Save it again'); again.onclick = () => give(blob, fileName('.pdf')); b.append(again); notice('PDF ready', b); give(blob, fileName('.pdf'));
+    const r = el('div', 'row'); r.style.justifyContent = 'flex-start'; r.style.flexWrap = 'wrap';
+    files.forEach((f, n) => { const again = el('button', '', k > 1 ? `Save part ${n + 1} again` : 'Save it again'); again.onclick = () => give(f.blob, f.name); r.append(again); }); b.append(r);
+    notice(k > 1 ? 'PDFs ready' : 'PDF ready', b); files.forEach((f, n) => setTimeout(() => give(f.blob, f.name), n * 400));
   } catch (e) { notice('The PDF was not made', e.message); }
 };
 function give(blob, name) { const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e5); }

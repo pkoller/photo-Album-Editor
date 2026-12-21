@@ -87,7 +87,7 @@ const jobs = {
       const [c, g] = canvas(Math.max(1, Math.round(im.width * scale)), Math.max(1, Math.round(im.height * scale))); g.drawImage(im, 0, 0, c.width, c.height);
       let best = await jpeg(c, .7), lo = 70, hi = 95; if (best.size > max && scale > .1) continue;
       while (hi - lo > 1) { const q = lo + hi >> 1, b = await jpeg(c, q / 100); if (b.size <= max) { best = b; lo = q; } else hi = q; }
-      im.close?.(); return { jpeg: best, w: c.width, h: c.height, scale };
+      im.close?.(); return { jpeg: best, w: c.width, h: c.height, scale, quality: lo };
     }
   },
 };

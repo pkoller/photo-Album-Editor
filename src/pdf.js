@@ -59,17 +59,33 @@ async function makePdf(progress, ask) {                    // the same sums as i
     if (lost.length) note(i, `the font has no ${lost.join(' ')}`);
     if (good.length) { const w = good.reduce((a, [g]) => a + font.width(g), 0) * fs / 1000; if (w > most) note(i, 'the text is too long for one line'); out[i].texts.push({ font, glyphs: good, size: fs, x: x(w), y }); }
   }
-  const pics = out.flatMap((p, i) => p.pics.map(x => [x, i])), total = pics.reduce((a, [x]) => a + x.jpeg.size, 0), room = LAYOUT.maxPdf - 1e6 - 2000 * pages.length; let full = 0;  // room: without fonts and texts
-  const less = total > room && await ask(total); if (less === null) return null;  // true: make it fit, false: full quality, null: cancelled
-  if (less) {
-    full = total; done = 0;
+  const pics = out.flatMap((p, i) => p.pics.map(x => [x, i])), photos = pics.reduce((a, [x]) => a + x.jpeg.size, 0), extra = 1e6 + 2000 * pages.length;  // extra: fonts and texts
+  const want = await ask(photos + extra, extra + 2e4 * pics.length); if (want === null) return null;  // { goal: bytes to stay under, split }, false: full quality, null: cancelled
+  const goal = want && want.goal, split = want && want.split; let less = null;
+  if (goal && !split && photos + extra > goal) {
+    const room = goal - extra; done = 0; less = { goal, quality: [], fewer: 0, was: Infinity, now: Infinity };
     await Promise.all(pics.map(async ([x, i]) => {    // every photo gives up the same share
-      const r = await engine.run({ job: 'shrink', jpeg: x.jpeg, max: Math.floor(x.jpeg.size * room / total) }), was = Math.min(x.dpi, 300), now = was * r.scale;
+      const r = await engine.run({ job: 'shrink', jpeg: x.jpeg, max: Math.floor(x.jpeg.size * room / photos) }), was = Math.min(x.dpi, 300), now = was * r.scale;
       Object.assign(x, { jpeg: r.jpeg, w: r.w, h: r.h }); if (was >= 150 && now < 150) note(i, `${x.name} prints at only ${Math.round(now)} dpi, to keep the file small enough`);
-      progress(++done, pics.length, true);
+      less.quality.push(r.quality); if (r.scale < 1) less.fewer++; less.was = Math.min(less.was, was); less.now = Math.min(less.now, now);
+      progress(++done, pics.length, goal);
     }));
+    less.photos = pics.length;
   }
-  const blob = await pdf.build(out, title(), [light, bold], S.page);
-  try { for (let i = 0; i < blob.size; i += 2e7) await blob.slice(i, i + 2e7).arrayBuffer(); } catch { throw Error('The browser ran out of memory. Reload the page and export again. Your book is saved.'); }  // better than a broken download
-  return { full, blob, notes: notes.sort((a, b) => a[0] - b[0]).map(n => n[1]) };
+  let groups = [out.map((_, i) => i)];
+  if (split && photos + extra > goal) {              // whole double pages, as many as fit under the goal; page 1 stands alone
+    const units = out.length ? [[0]] : [], room = goal - 1e6, cost = i => out[i].pics.reduce((a, x) => a + x.jpeg.size, 0) + 2000; let now = [], size = 0;
+    for (let i = 1; i < out.length; i += 2) units.push(i + 1 < out.length ? [i, i + 1] : [i]);
+    groups = [];
+    for (const u of units) { const c = u.reduce((a, i) => a + cost(i), 0); if (now.length && size + c > room) { groups.push(now); now = []; size = 0; } now.push(...u); size += c; }
+    if (now.length) groups.push(now);
+  }
+  const files = [];
+  for (const [n, g] of groups.entries()) {
+    const blob = await pdf.build(g.map(i => out[i]), groups.length > 1 ? `${title()}, part ${n + 1} of ${groups.length}` : title(), [light, bold], S.page);
+    try { for (let i = 0; i < blob.size; i += 2e7) await blob.slice(i, i + 2e7).arrayBuffer(); } catch { throw Error('The browser ran out of memory. Reload the page and export again. Your book is saved.'); }  // better than a broken download
+    files.push({ blob, from: g[0] + 1, to: g[g.length - 1] + 1 });
+  }
+  if (less) less.full = files[0].blob.size - pics.reduce((a, [x]) => a + x.jpeg.size, 0) + photos;  // the same file with the photos at full quality
+  return { less, goal, split, files, notes: notes.sort((a, b) => a[0] - b[0]).map(n => n[1]) };
 }
